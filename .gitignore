@@ -47,8 +47,3 @@ Thumbs.db
 #       The runtime's storage (the PC's SD card) : software to run, not part of the source.
 #
 source/runtime/storage/
-#
-#       Cartridge ROMs (roms/, roms/inufoto/) : other people's software, not part of the
-#       source. The runtime and the cartridge test use them from there.
-#
-roms/
