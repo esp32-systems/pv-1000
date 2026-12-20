@@ -16,41 +16,41 @@ The results of plan phase 9, written by `source/scripts/cartridge_test.py`. Run 
 
 | Cartridge | Size | Frames | (i) ports | (ii) ROM | (iii) RAM | Ports used | ROM used | RAM used |
 |---|---|---|---|---|---|---|---|---|
-| Amidar.bin | 8K | 3,523,535 | yes | yes | **NO** | $F8-$FF | $0000-$1FF0 | $B7E9-$BFFF |
-| Dig Dug.bin | 16K | 3,269,315 | yes | yes | yes | $F8-$FF | $0000-$3BFF | $B800-$BFFF |
-| Dirty Chameleon.bin | 8K | 3,294,253 | yes | **NO** | **NO** | $F8-$FF | $0000-$7F7F | $8000-$BFD3 |
-| Excite Mahjong.bin | 16K | 3,468,885 | yes | yes | yes | $F8-$FF | $0000-$3FFE | $B800-$BFFF |
-| Fighting Bug.bin | 8K | 3,357,703 | yes | yes | yes | $F8-$FF | $0000-$1FFE | $B800-$BFFF |
-| Naughty Boy.bin | 8K | 4,369,521 | yes | yes | yes | $F8-$FF | $0000-$1FE3 | $B800-$BFFF |
-| Pachinko-UFO.bin | 16K | 3,445,890 | yes | yes | yes | $F8-$FF | $0000-$3DD4 | $B800-$BFFF |
-| Pooyan.bin | 8K | 3,663,761 | yes | yes | yes | $F8-$FF | $0000-$1FAB | $B800-$BFFF |
-| Space Panic.bin | 8K | 3,149,648 | yes | yes | yes | $F8-$FF | $0000-$1FCD | $B800-$BFFF |
-| Super Cobra.bin | 8K | 3,205,790 | yes | yes | yes | $F8-$FF | $0000-$1F25 | $B800-$BFFF |
-| Turpin.bin | 8K | 3,436,169 | yes | yes | yes | $F8-$FF | $0000-$1F8A | $B800-$BFFF |
-| Tutankham.bin | 8K | 3,475,166 | yes | yes | yes | $F8-$FF | $0000-$1FE8 | $B800-$BFFF |
-| Warp & Warp.bin | 8K | 3,381,168 | yes | yes | yes | $F8-$FF | $0000-$1FB7 | $B800-$BFFF |
-| inufoto/aerial.rom | 12.4K | 3,188,453 | yes | yes | yes | $F8-$FF | $0000-$31A0 | $B800-$BFFF |
-| inufoto/antiair.rom | 11.5K | 2,982,274 | yes | yes | yes | $F8-$FF | $0000-$2DE2 | $B800-$BFFF |
-| inufoto/ascend.rom | 15.6K | 3,278,447 | yes | yes | yes | $F8-$FF | $0000-$3E52 | $B800-$BFFF |
-| inufoto/awass.rom | 13.5K | 2,896,145 | yes | yes | yes | $F8-$FF | $0000-$35D4 | $B800-$BFFF |
-| inufoto/battlot.rom | 12.9K | 2,876,381 | yes | yes | yes | $F8-$FF | $0000-$33B1 | $B800-$BFFF |
-| inufoto/bootskell.rom | 13.2K | 2,920,315 | yes | yes | yes | $F8-$FF | $0000-$34C8 | $B800-$BFFF |
-| inufoto/cacorm.rom | 11.2K | 2,984,918 | yes | yes | yes | $F8-$FF | $0000-$2CDC | $B800-$BFFF |
-| inufoto/cavit.rom | 14.4K | 2,908,937 | yes | yes | yes | $F8-$FF | $0000-$39BC | $B800-$BFFF |
-| inufoto/cracky.rom | 10.0K | 3,022,613 | yes | yes | yes | $F8-$FF | $0000-$280F | $B800-$BFFF |
-| inufoto/guntus.rom | 14.2K | 2,891,948 | yes | yes | yes | $F8-$FF | $0000-$38AF | $B800-$BFFF |
-| inufoto/hopman.rom | 11.3K | 2,823,902 | yes | yes | yes | $F8-$FF | $0000-$2D38 | $B800-$BFFF |
-| inufoto/lift.rom | 10.9K | 3,087,425 | yes | yes | yes | $F8-$FF | $0000-$2BA3 | $B800-$BFFF |
-| inufoto/mazy.rom | 10.2K | 2,977,173 | yes | yes | yes | $F8-$FF | $0000-$28C2 | $B800-$BFFF |
-| inufoto/mazy2.rom | 12.5K | 2,947,000 | yes | yes | yes | $F8-$FF | $0000-$31DC | $B800-$BFFF |
-| inufoto/mieyen.rom | 10.3K | 3,381,444 | yes | yes | yes | $F8-$FF | $0000-$294B | $B800-$BFFF |
-| inufoto/neuras.rom | 11.8K | 4,306,304 | yes | yes | yes | $F8-$FF | $0000-$2F50 | $B800-$BFFF |
-| inufoto/osotos.rom | 14.5K | 4,227,580 | yes | yes | yes | $F8-$FF | $0000-$39CD | $B800-$BFFF |
-| inufoto/ruptus.rom | 15.4K | 4,111,713 | yes | yes | yes | $F8-$FF | $0000-$3D7D | $B800-$BFFF |
-| inufoto/svellas.rom | 11.1K | 4,373,912 | yes | yes | yes | $F8-$FF | $0000-$2C4D | $B800-$BFFF |
-| inufoto/sword.rom | 12.4K | 4,310,137 | yes | yes | yes | $F8-$FF | $0000-$31BE | $B800-$BFFF |
-| inufoto/uchotos.rom | 10.3K | 4,283,594 | yes | yes | yes | $F8-$FF | $0000-$2935 | $B800-$BFFF |
-| inufoto/yewdow.rom | 13.4K | 4,310,845 | yes | yes | yes | $F8-$FF | $0000-$3566 | $B800-$BFFF |
+| Amidar.bin | 8K | 2,367,945 | yes | yes | **NO** | $F8-$FF | $0000-$1FF0 | $B7E9-$BFFF |
+| Dig Dug.bin | 16K | 3,129,686 | yes | yes | yes | $F8-$FF | $0000-$3BFF | $B800-$BFFF |
+| Dirty Chameleon.bin | 8K | 2,298,357 | yes | **NO** | **NO** | $F8-$FF | $0000-$7F7F | $8000-$BFD3 |
+| Excite Mahjong.bin | 16K | 2,697,933 | yes | yes | yes | $F8-$FF | $0000-$3FFE | $B800-$BFFF |
+| Fighting Bug.bin | 8K | 2,222,965 | yes | yes | yes | $F8-$FF | $0000-$1FFE | $B800-$BFFF |
+| Naughty Boy.bin | 8K | 2,437,853 | yes | yes | yes | $F8-$FF | $0000-$1FE3 | $B800-$BFFF |
+| Pachinko-UFO.bin | 16K | 2,808,690 | yes | yes | yes | $F8-$FF | $0000-$3DD4 | $B800-$BFFF |
+| Pooyan.bin | 8K | 2,435,020 | yes | yes | yes | $F8-$FF | $0000-$1FAB | $B800-$BFFF |
+| Space Panic.bin | 8K | 2,216,281 | yes | yes | yes | $F8-$FF | $0000-$1FCD | $B800-$BFFF |
+| Super Cobra.bin | 8K | 2,292,531 | yes | yes | yes | $F8-$FF | $0000-$1F22 | $B800-$BFFF |
+| Turpin.bin | 8K | 2,390,075 | yes | yes | yes | $F8-$FF | $0000-$1F8A | $B800-$BFFF |
+| Tutankham.bin | 8K | 2,392,742 | yes | yes | yes | $F8-$FF | $0000-$1FE8 | $B800-$BFFF |
+| Warp & Warp.bin | 8K | 2,347,620 | yes | yes | yes | $F8-$FF | $0000-$1FB7 | $B800-$BFFF |
+| inufoto/aerial.rom | 12.4K | 2,270,759 | yes | yes | yes | $F8-$FF | $0000-$31A0 | $B800-$BFFF |
+| inufoto/antiair.rom | 11.5K | 2,191,296 | yes | yes | yes | $F8-$FF | $0000-$2DE2 | $B800-$BFFF |
+| inufoto/ascend.rom | 15.6K | 2,092,871 | yes | yes | yes | $F8-$FF | $0000-$3E52 | $B800-$BFFF |
+| inufoto/awass.rom | 13.5K | 2,916,975 | yes | yes | yes | $F8-$FF | $0000-$35D4 | $B800-$BFFF |
+| inufoto/battlot.rom | 12.9K | 2,106,701 | yes | yes | yes | $F8-$FF | $0000-$33B1 | $B800-$BFFF |
+| inufoto/bootskell.rom | 13.2K | 2,266,358 | yes | yes | yes | $F8-$FF | $0000-$34C8 | $B800-$BFFF |
+| inufoto/cacorm.rom | 11.2K | 2,164,791 | yes | yes | yes | $F8-$FF | $0000-$2CDC | $B800-$BFFF |
+| inufoto/cavit.rom | 14.4K | 2,129,463 | yes | yes | yes | $F8-$FF | $0000-$39BC | $B800-$BFFF |
+| inufoto/cracky.rom | 10.0K | 2,183,089 | yes | yes | yes | $F8-$FF | $0000-$280F | $B800-$BFFF |
+| inufoto/guntus.rom | 14.2K | 2,174,724 | yes | yes | yes | $F8-$FF | $0000-$38AF | $B800-$BFFF |
+| inufoto/hopman.rom | 11.3K | 2,106,790 | yes | yes | yes | $F8-$FF | $0000-$2D38 | $B800-$BFFF |
+| inufoto/lift.rom | 10.9K | 2,188,219 | yes | yes | yes | $F8-$FF | $0000-$2BA3 | $B800-$BFFF |
+| inufoto/mazy.rom | 10.2K | 2,180,858 | yes | yes | yes | $F8-$FF | $0000-$28C2 | $B800-$BFFF |
+| inufoto/mazy2.rom | 12.5K | 2,807,381 | yes | yes | yes | $F8-$FF | $0000-$31DC | $B800-$BFFF |
+| inufoto/mieyen.rom | 10.3K | 2,139,783 | yes | yes | yes | $F8-$FF | $0000-$294B | $B800-$BFFF |
+| inufoto/neuras.rom | 11.8K | 3,138,705 | yes | yes | yes | $F8-$FF | $0000-$2F50 | $B800-$BFFF |
+| inufoto/osotos.rom | 14.5K | 3,113,207 | yes | yes | yes | $F8-$FF | $0000-$39CD | $B800-$BFFF |
+| inufoto/ruptus.rom | 15.4K | 3,057,734 | yes | yes | yes | $F8-$FF | $0000-$3D7D | $B800-$BFFF |
+| inufoto/svellas.rom | 11.1K | 3,138,639 | yes | yes | yes | $F8-$FF | $0000-$2C4D | $B800-$BFFF |
+| inufoto/sword.rom | 12.4K | 3,168,096 | yes | yes | yes | $F8-$FF | $0000-$31BE | $B800-$BFFF |
+| inufoto/uchotos.rom | 10.3K | 3,145,917 | yes | yes | yes | $F8-$FF | $0000-$2935 | $B800-$BFFF |
+| inufoto/yewdow.rom | 13.4K | 3,170,373 | yes | yes | yes | $F8-$FF | $0000-$3566 | $B800-$BFFF |
 
 *ROM used* and *RAM used* give the lowest and highest addresses the Z80 touched.
 
@@ -82,7 +82,7 @@ The video reads its tile map from RAM too, at $FE's address (every cartridge set
 
 ### inufoto/aerial.rom
 
-- $C000–$FFFF (nothing there) used: $C000-$C002, $C004-$C00D, $C01B-$C01F, $C022-$C028, $C038-$C03C, $C03F-$C042, $C055-$C058, $C05F, $C072-$C075, $C090-$C092, $C0AE-$C0AF, $C0CB, $C0E8, $C105, $C122, $CACC-$CADA, $CADC (from PC $2FED)
+- $C000–$FFFF (nothing there) used: $C002, $C005-$C00D, $C01F, $C022-$C023, $C025, $C027-$C028, $C03F-$C040, $CACC-$CADA, $CADC (from PC $2FED)
 
 ### inufoto/battlot.rom
 
@@ -90,12 +90,8 @@ The video reads its tile map from RAM too, at $FE's address (every cartridge set
 
 ### inufoto/mazy.rom
 
-- Writes to the ROM: $0202-$020A, $0222-$0230, $0242-$0250, $0268-$0270, $2802-$280A, $2822-$2830, $2842-$2850, $2868-$2870, $302F-$3037, $304F-$3057, $306F-$3077, $3302-$330A, $3322-$332A, $3342-$334A, $3635-$363D, $3655-$365D, $3675-$367D, $3837-$383F, $3857-$385F, $3877-$387F, $3F02-$3F0A, $3F22-$3F2A, $3F42-$3F4A, $403F-$4047, $405F-$4067, $407F-$4087, $4443-$444B, $4463-$446B, $4483-$448B, $5302-$530A, $5322-$532A, $5342-$534A, $5702-$570A, $5722-$572A, $5742-$574A (from PC $1E0C, $1E15, $1E16, $1E1A, $1E53, $1E54, $1E59, $1E5B ...)
+- Writes to the ROM: $0202-$020A, $0222-$0230, $0242-$0250, $0268-$0270, $2802-$280A, $2822-$2830, $2842-$2850, $2868-$2870, $302F-$3037, $304F-$3057, $306F-$3077, $3635-$363D, $3655-$365D, $3675-$367D, $3837-$383F, $3857-$385F, $3877-$387F, $3F02-$3F0A, $3F22-$3F2A, $3F42-$3F4A, $403F-$4047, $405F-$4067, $407F-$4087, $4443-$444B, $4463-$446B, $4483-$448B, $5302-$530A, $5322-$532A, $5342-$534A, $5702-$570A, $5722-$572A, $5742-$574A (from PC $1825, $182D, $1836, $1840, $1849, $1852, $1E7C, $1E7D ...)
 - $C000–$FFFF (nothing there) used: $C004, $C009, $C00E, $C013, $C018, $C01D, $C022, $C027, $C02C, $C031, $C036, $C03B, $C040, $C045, $C04A, $C04F, $C054, $C059, $C05E, $C063, $C068, $C06D, $C072, $C077, $C07C, $C081, $C086, $C08B, $C090, $C095, $C09A, $C09F, $C0A4, $C0A9, $C0AE, $C0B3, $C0B8, $C0BD, $C0C2, $C0C7, $C0CC, $C0D1, $C0D6, $C0DB, $C0E0, $C0E5, $C0EA, $C0EF, $C0F4, $C0F9, $C0FE, $C103, $C108, $C10D, $C112, $C117, $C11C, $C121, $C126, $C12B, $C130, $C135, $C13A, $C13F, $C144, $C149, $C14E, $C153, $C158, $C15D, $C162, $C167, $C16C, $C171, $C176, $C17B, $C180, $C185, $C18A, $C18F, $C194, $C199, $C19E, $C1A3, $C1A8, $C1AD, $C1B2, $C1B7, $C1BC, $C1C1, $C1C6, $C1CB, $C1D0, $C1D5, $C1DA, $C1DF, $C1E4, $C1E9, $C1EE, $C1F3, $C1F8, $C1FD, $C202, $C207, $C20C, $C211, $C216, $C21B, $C220, $C225, $C22A, $C22F, $C234, $C239, $C23E, $C243, $C248, $C24D, $C252, $C257, $C25C, $C261, $C266, $C26B, $C270, $C275, $C27A, $C27F, $C284, $C289, $C28E, $C293, $C298, $C29D, $C2A2, $C2A7, $C2AC, $C2B1, $C2B6, $C2BB, $C2C0, $C2C5, $C2CA, $C2CF, $C2D4, $C2D9, $C2DE, $C2E3, $C2E8, $C2ED, $C2F2, $C2F7, $C2FC, $C301, $C306, $C30B, $C310, $C315, $C31A, $C31F, $C324, $C329, $C32E, $C333, $C338, $C33D, $C342, $C347, $C34C, $C351, $C356, $C35B, $C360, $C365, $C36A, $C36F, $C374, $C379, $C37E, $C383, $C388, $C38D, $C392, $C397, $C39C, $C3A1, $C3A6, $C3AB, $C3B0, $C3B5, $C3BA, $C3BF, $C3C4, $C3C9, $C3CE, $C3D3, $C3D8, $C3DD, $C3E2, $C3E7, $C3EC, $C3F1, $C3F6, $C3FB, $C400, $C405, $C40A, $C40F, $C414, $C419, $C41E, $C423, $C428, $C42D, $C432, $C437, $C43C, $C441, $C446, $C44B (from PC $25C1)
-
-### inufoto/svellas.rom
-
-- Writes to the ROM: $0000-$0003, $0020-$0023, $0040-$0043, $0060-$0063 (from PC $2AEB, $2B04, $2B06, $2B09, $2B26, $2B2B, $2B5A, $2B7F ...)
 
 ## Notes
 

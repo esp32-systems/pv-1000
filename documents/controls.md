@@ -59,7 +59,7 @@ The console reads its joysticks as a 4 × 4 grid. The game writes a 1 to one of 
 
 Notes:
 
-- **When it is read:** the keyboard and gamepads are read once per frame, at the end of the frame. A game that scans the grid several times in a frame gets the same answer each time.
+- **When it is read:** the keyboard and gamepads are read once per frame, as the frame starts. A game that scans the grid several times in a frame gets the same answer each time.
 - **No delay:** on a real console a button takes a few microseconds to register after its row is selected. Here the response is instant. MAME does the same, and the games tested so far work with it.
 - **Opposite directions:** two opposite directions can be held at once, for example Left and Right on the keyboard. A real joystick can't do that, and games may behave oddly if it happens.
 - **Swapped buttons:** each real controller has a switch that swaps Button 1 and Button 2. If a game's buttons feel the wrong way round, use the other key or gamepad button. There is no swap setting.

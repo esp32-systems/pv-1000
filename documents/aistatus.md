@@ -203,3 +203,58 @@ The drawing costs about half what it did, 12.8% of core 1 against 24% of core 0,
 
 - **Not accounted for:** about 14% of core 0 when free running (6.8% before). Most likely interrupt handlers; not checked.
 - **Still to check:** that the board's sound sounds right by ear.
+
+### Phase 12 completed: the reference video
+
+The reference video (supplied as a file in `/aux/claude`) was compared with emulator screenshots taken during play of all 13 games.
+- **Colours and layout:** all 13 match. This includes Dig Dug's striped earth layers, Tutankham's walls, Turpin's red and white double lines, and the frames of Pachinko UFO and Warp & Warp.
+- **Stripes:** the video's television blurs the fine stripes into solid colours. Here they stay sharp.
+- **Not checked:** the border. The video crops every game to its picture.
+
+### Phase 10 completed (apart from play by ear)
+
+- **Z80:** ZEXDOC and ZEXALL were run on this build's Z80 core, with a small CP/M harness in the scratchpad. All 67 tests of each pass. The core is enterprise-plus's apart from the debugger's screen.
+- **Every game:** screenshots of all 13 during play (`-start 120`, frames 300 and 1500) are correct.
+- **Port log** (each game for 3,600 frames, with Start pressed):
+  - Every game writes $FE = $B8, and nothing else, so the open question in technical.md 11.3 is settled for these games.
+  - Every game sets $FB, $FC and $FF itself at start-up.
+  - Five games turn the display off ($FF bit 3) while they start up: Dirty Chameleon, Excite Mahjong, Fighting Bug, Pachinko UFO and Space Panic.
+  - Space Panic is the only game that uses XOR mode ($FB = $03).
+- **Dig Dug:**
+  - It uses pattern bank 1 ($FF = $26) throughout.
+  - For frames 18–130 it sets $FF bit 4 (all tiles from ROM) to show the CASIO / NAMCO logo screen, which is drawn correctly.
+  - It never turns the display off.
+- **Homebrew:** all 22 Inufuto games were run for 1,800 frames with random presses (`pv1000test -random`). They need the trigger (button 1), not Start. All 22 reach play and draw correctly.
+- **Speed:** at real speed, 593 frames took 9.99 seconds (59.37 frames a second, against 59.30). On the PC, flat out runs about 11,500 frames a second.
+- **Not done:** playing each game by hand and listening to the sound. That needs a person.
+
+### Phase 11 completed: the documents
+
+- `README.md` was rewritten: it was still enterprise-plus's.
+- New documents:
+  - `documents/gettingstarted.md`
+  - `documents/limits.md`
+  - `documents/sources.md`
+  - `documents/library/z80.md`, `asic.md`, `pv1000.md` and `control.md`
+- `controls.md` now says the joysticks are read as the frame starts, as the code does.
+
+### Phase 9 run again
+
+At the user's request, the cartridge test was run again on all 35 cartridges, 5 minutes each, with `build/pv1000test` rebuilt from the current source. `documents/mirror.md` was rewritten from the new run.
+- **The same results:** all 35 use only ports $F8–$FF. All pass the ROM rule except Dirty Chameleon, and the RAM rule except Amidar and Dirty Chameleon, as before. Each ROM's highest address used is the same as before, apart from Super Cobra ($1F22, against $1F25).
+- **The details differ, as random input would make them:** the reads above $C000 and the writes to ROM are at fewer addresses. svellas.rom made no writes to its ROM this time.
+- **Frames:** 2.1 to 3.2 million a cartridge, against 2.9 to 4.4 million before. Why it ran slower was not checked; it does not change the results.
+
+### Board speed, measured again
+
+Measured with `control.py bench 10` (flat out) and `cores 10 1` (real speed), on the firmware already on the board. It was not reflashed.
+
+| | Pooyan | Dig Dug |
+|---|---|---|
+| Flat out | 590.0 frames a second, **9.95×** real speed (a 35.6 MHz Z80 equivalent) | 506.9 frames a second, **8.55×** (30.6 MHz) |
+| Core 1, flat out | 10.9% | 44.7% |
+
+- **Pooyan at real speed:** 59.3 frames a second.
+  - Core 0: the emulation takes 8.8% (Z80 8.2%, passing lines on 0.4%, sound and interrupts 0.2%). The rest of core 0 is the main loop waiting for the next frame.
+  - Core 1: 13.0% (render 10.1%, sound 2.6%, USB 0.3%); 87% idle.
+- **Dig Dug** is slower flat out, and core 1 is four times as busy drawing it. Why was not looked into: most likely more of its lines change, so fewer are skipped.

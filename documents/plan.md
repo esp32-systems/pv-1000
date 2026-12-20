@@ -113,30 +113,30 @@ When a phase is finished, its body is put in *italics* straight away. The headin
 
 ### 9. Cartridge test
 
-- *for all the cartridges, run them headless, random controller presses, for 5 minutes real time each, checking that (i) they only access ports $F8-$FF (ii) they do not use mirroring ROM, so if it is 8k, only 0000-1FFF and 16k 0000-7FFF and (iii) check they do not use mirroring RAM, all RAM reads/writes are to B800-BFFF. Record results at mirror.md*
+- *for all the cartridges, run them headless, random controller presses, for 5 minutes real time each, checking that (i) they only access ports $F8-$FF (ii) they do not use mirroring ROM, so if it is 8k, only 0000-1FFF and 16k 0000-7FFF and (iii) check they do not use mirroring RAM, all RAM reads/writes are to B800-BFFF. (iv) they do not access memory outside the unmirrored ROM or RAM. Record results at mirror.md* 
 
 ### 10. Testing
 
-- **Z80**: it already passes ZEXALL, so rerun it once in the new build.
-- **Every game**: run each of the 13 for N frames with `-frames N -screenshot`, and check the screenshots.
-- **Port log**: a debug option logs every OUT to $F8–$FF. This answers the open questions in technical.md sections 11.2 and 11.3: what games write at start-up, and whether $FE is always $B8.
+- ***Z80**: it already passes ZEXALL, so rerun it once in the new build.*
+- ***Every game**: run each of the 13 for N frames with `-frames N -screenshot`, and check the screenshots.*
+- ***Port log**: a debug option logs every OUT to $F8–$FF. This answers the open questions in technical.md sections 11.2 and 11.3: what games write at start-up, and whether $FE is always $B8.*
 - **Play**: play each game, checking speed, sound pitch and input.
-- **Dig Dug**: check that $FF bit 4, pattern bank 1 and display-off work (MAME lists Dig Dug as not supported).
-- **Homebrew**: Inufuto's games, if the user supplies the ROMs.
+- ***Dig Dug**: check that $FF bit 4, pattern bank 1 and display-off work (MAME lists Dig Dug as not supported).*
+- ***Homebrew**: Inufuto's games, if the user supplies the ROMs.*
 
 ### 11. Documents
 
-Written as the work goes, in the enterprise-plus style:
+*Written as the work goes, in the enterprise-plus style:*
 
-- `README.md`
-- `documents/gettingstarted.md`
-- `documents/limits.md`
-- `documents/sources.md`
-- `documents/library/{z80,asic,pv1000}.md`
+- *`README.md`*
+- *`documents/gettingstarted.md`*
+- *`documents/limits.md`*
+- *`documents/sources.md`*
+- *`documents/library/{z80,asic,pv1000,control}.md`*
 
 ### 12. Reference video
 
-- Compare each game against the reference video of all the games (https://www.youtube.com/watch?v=jKfXYZzy3ac) for its colours, layout and border.
+- *Compare each game against the reference video of all the games (https://www.youtube.com/watch?v=jKfXYZzy3ac) for its colours, layout and border.*
 
 ## Risks and open questions
 

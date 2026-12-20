@@ -464,11 +464,11 @@ The ASIC is a 3 µm CMOS gate array (NEC's order 31) in a 64-pin QFP with a 1 mm
 
 - Every game uses `IM 1`. Every game reads $FC and reads and writes $FD.
 - Seven games write $FC and/or $FF with `OUT (n),A`: Dig Dug, Dirty Chameleon, Excite Mahjong, Fighting Bug, Naughty Boy, Pachinko UFO and Space Panic.
-- The other six (Pooyan, Super Cobra, Tutankham, Amidar, Warp & Warp and Turpin) never do. All of them, and most of the rest, load `LD C,$F8` and write ports with `OUT (C),r`, stepping C through the registers. Most likely they set up all eight ASIC registers that way at start-up. Confirm this by logging port writes in the emulator.
+- The other six (Pooyan, Super Cobra, Tutankham, Amidar, Warp & Warp and Turpin) never do. All of them, and most of the rest, load `LD C,$F8` and write ports with `OUT (C),r`, stepping C through the registers. Most likely they set up all eight ASIC registers that way at start-up. The emulator's port log confirms it: every game writes $FB, $FC, $FE and $FF at start-up (`aistatus.md`, phase 10).
 
 ### 11.3 Reset state (not fully documented)
 
-MAME resets with every register at 0: $FD = 0, no IRQ pending, $FC enables = 0, and $FF = 0 (patterns at $0000, tiles $E0–$FF from RAM, display on, black border). It treats $FE as $B8. With both enables clear no interrupt fires, so every game must enable interrupts itself, which fits the `OUT (C)` loops in 11.2. The real power-on values of the registers are not documented. An emulator should reset them to 0, except $FE, which it should set to $B8.
+MAME resets with every register at 0: $FD = 0, no IRQ pending, $FC enables = 0, and $FF = 0 (patterns at $0000, tiles $E0–$FF from RAM, display on, black border). It treats $FE as $B8. With both enables clear no interrupt fires, so every game must enable interrupts itself, which fits the `OUT (C)` loops in 11.2. The real power-on values of the registers are not documented. An emulator should reset them to 0, except $FE, which it should set to $B8. The port log shows that every commercial game writes $FE = $B8 and sets the other registers itself, so for these games the reset values make no difference.
 
 ---
 
