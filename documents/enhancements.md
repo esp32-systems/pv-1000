@@ -18,6 +18,7 @@ Port $00 is the control register. It is $00 after a reset. Unused bits are zero.
 | 3 | All 32 tile columns are shown (2.4) |
 | 4 | Sprites (section 4) |
 | 5 | Tile Mask Enabled (section 3) |
+| 6,7 | Unused (0)                          |
 
 ### 2.1 32K of RAM
 
@@ -89,3 +90,15 @@ The Tile Mask (section 3) does not apply to sprites, only to the tile map.
 Sprites are drawn in front of the tiles. Where sprites overlap, the lower-numbered sprite is on top.
 
 A sprite's pattern follows the same rules as the tiles': tiles $E0–$FF come from the pattern RAM, unless $FF bit 4 says all come from the pattern ROM.
+
+## 5. Sound
+
+Todo
+
+## 6. The keyboard
+
+Todo
+
+## 7. Files
+
+Todo
