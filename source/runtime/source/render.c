@@ -17,6 +17,10 @@ static SDL_Surface *frameSurface = NULL;                                        
 /**
  * @brief      Start the display : the frame buffer, all black.
  */
+void DSPSetRefresh(int hertz) { }                                                   // (The PC's own display is as it is.)
+int DSPGetRefresh(void) { return 60; }
+bool DSPGetSync(uint64_t *at,uint32_t *period) { return false; }
+
 void DSPInitialise(void) {
     if (frameBuffer != NULL) return;
     frameBuffer = calloc(DSP_STRIDE * DSP_HEIGHT,1);
@@ -27,8 +31,6 @@ void DSPInitialise(void) {
  * @return     The frame buffer : DSP_HEIGHT lines of DSP_STRIDE bytes, 3 bytes a pixel
  *             (blue, green, red).
  */
-void DSPSetBeforeDraw(void (*wait)(void)) {}                                        // (Rows are drawn straight away.)
-
 uint8_t *DSPGetFrameBuffer(void) {
     return frameBuffer;
 }

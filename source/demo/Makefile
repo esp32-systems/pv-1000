@@ -9,7 +9,7 @@
 # *******************************************************************************************
 # *******************************************************************************************
 #
-#       make        build roms/demo/tilemask.bin, demosound.bin and enhtest.bin (needs zasm
+#       make        build disks/demo/tilemask.bin, demosound.bin and enhtest.bin (needs zasm
 #                   and Python 3)
 #       make run    build the Tile Mask demo, and run it in the PC emulator
 #       make sound  build the sound demo, and run it in the PC emulator
@@ -18,8 +18,8 @@
 # *******************************************************************************************
 
 ROOT    = ../..
-FONT    = $(ROOT)/source/library/z80/debugger/debugger_font.c
-OUTDIR  = $(ROOT)/roms/demo
+FONT    = $(ROOT)/source/components/common/src/font.c
+OUTDIR  = $(ROOT)/disks/demo
 CART    = $(OUTDIR)/tilemask.bin
 TEST    = $(OUTDIR)/enhtest.bin
 SOUND   = $(OUTDIR)/demosound.bin

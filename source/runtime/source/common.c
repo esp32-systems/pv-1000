@@ -74,6 +74,13 @@ void COMUpdate(void) {
 }
 
 /**
+ * @brief      The tasks' times : the runtime has none.
+ */
+int COMGetTaskTimes(COMTASKTIME *times,int max) {
+    return 0;
+}
+
+/**
  * @brief      Print string on debug log.
  *
  * @param      format     Format string
@@ -129,11 +136,6 @@ uint32_t COMGetFreeSystemMemory(void) {
 char *COMPlatformName(void) {
     return "Runtime";
 }
-
-uint32_t COMGetCPUClock(void) { return 0; }                                         // (Not known on the PC.)
-int64_t COMGetIdleMicroseconds(int core) { return -1; }
-uint32_t COMGetCycleCount(void) { return (uint32_t)(COMClockMicroseconds() * 1000); }  // (Nanoseconds.)
-int COMGetTasks(char *buffer,int size) { buffer[0] = '\0';return 0; }
 
 static int argumentCount = 0;
 static char **arguments = NULL;

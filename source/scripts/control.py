@@ -10,7 +10,7 @@
 # *******************************************************************************************
 # *******************************************************************************************
 #
-#       It talks to the control part (library/control) over the board's USB-C port, or the
+#       It talks to the control part (components/control) over the board's USB-C port, or the
 #       runtime's TCP port (make run ARGS=-control). The board's log is off while it does.
 #       (From the C65 emulator's control.py.)
 #
@@ -23,7 +23,7 @@
 # *******************************************************************************************
 # *******************************************************************************************
 
-import argparse,os,socket,sys,time
+import argparse,os,socket,struct,sys,time,zlib
 
 DEFAULT_PORT = "COM3" if os.name == "nt" else "/dev/ttyACM0"
 RUNTIME_PORT = "tcp:localhost:6565"
@@ -239,111 +239,109 @@ def WaitFrames(link,timeout):                                                   
         time.sleep(0.02)
 
 #
-#       The bench : flat out for a time, from two STATS a time apart.
+#       Keys, by name, as their USB codes. SHIFT, CTRL, ALT and WIN are bits of a byte.
 #
-Z80_CLOCK = 17897727 / 5                                                        # The PV-1000's Z80, Hz
+KEYS = { "return":0x28,"enter":0x28,"esc":0x29,"backspace":0x2A,"tab":0x2B,"space":0x2C,"-":0x2D,"=":0x2E,
+         "[":0x2F,"]":0x30,"\\":0x31,";":0x33,"'":0x34,"`":0x35,",":0x36,".":0x37,"/":0x38,"caps":0x39,
+         "print":0x46,"scroll":0x47,"pause":0x48,"insert":0x49,"home":0x4A,"pageup":0x4B,"delete":0x4C,
+         "end":0x4D,"pagedown":0x4E,"right":0x4F,"left":0x50,"down":0x51,"up":0x52,"0":0x27 }
+KEYS.update({ chr(97 + i):4 + i for i in range(26) })
+KEYS.update({ chr(49 + i):0x1E + i for i in range(9) })
+KEYS.update({ "f{0}".format(i + 1):0x3A + i for i in range(12) })
+MODIFIERS = { "ctrl":0x01,"shift":0x02,"alt":0x04,"win":0x08,"rctrl":0x10,"rshift":0x20,"altgr":0x40 }
+
+def PressKeys(link,text,seconds):                                               # Joined with +
+    modifiers,codes = 0,[]
+    for name in text.lower().split("+"):
+        if name in MODIFIERS:
+            modifiers |= MODIFIERS[name]
+        elif name in KEYS:
+            codes.append(KEYS[name])
+        else:
+            raise ControlError("No key {0} : {1}".format(name," ".join(list(MODIFIERS) + list(KEYS))))
+    link.Command("KEYS","{0:X}".format(modifiers),*([Hex(bytes(codes))] if codes else []))
+    time.sleep(seconds)
+    link.Command("KEYS","0")
+
+#
+#       The display, as rows of red, green and blue bytes, and saved as a PNG.
+#
+def Picture(link):
+    rows = []
+    for y in range(720):
+        reply = link.Command("LINE","{0:X}".format(y))
+        if reply == "=":
+            rows.append(rows[-1])
+        else:
+            rows.append(b"".join(bytes.fromhex(reply[i+3:i+9]) * int(reply[i:i+3],16) for i in range(0,len(reply),9)))
+    return rows
+
+def SavePNG(name,rows):
+    def Chunk(kind,data):
+        return struct.pack(">I",len(data)) + kind + data + struct.pack(">I",zlib.crc32(kind + data))
+    with open(name,"wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + Chunk(b"IHDR",struct.pack(">IIBBBBB",len(rows[0]) // 3,len(rows),8,2,0,0,0)))
+        f.write(Chunk(b"IDAT",zlib.compress(b"".join(b"\0" + r for r in rows))) + Chunk(b"IEND",b""))
+
 FRAME_RATE = 17897727 / 4 / (288 * 262)                                         # 59.30 frames a second
 
-def Stats(link):
-    values = link.Command("STATS").split()
-    return [int(values[0],16)] + [-1 if v == "-1" else int(v,16) for v in values[1:]]
+def Stats(link):                                                                # us, T-states, us busy, frames, drawn, memory
+    return [int(v,16) for v in link.Command("STATS").split()]
 
-def Bench(link,seconds):
-    if link.Command("GETCART") == "":
-        raise ControlError("No cartridge is in : cart <file> first")
-    old = int(link.Command("SPEED"),16)
-    paused = link.Command("STATUS").split()[0] == "1"
-    link.Command("SPEED","0")
-    link.Command("RESUME")
-    try:
-        time.sleep(1)                                                           # (Settle.)
-        a = Stats(link)
-        time.sleep(seconds)
-        b = Stats(link)
-    finally:
-        link.Command("SPEED","{0:X}".format(old))
-        if paused:
-            link.Command("PAUSE")
-    hz,us,tstates,frames,busy = b[0],b[1] - a[1],b[2] - a[2],b[3] - a[3],b[4] - a[4]
-    fps = frames * 1e6 / us
-    effective = tstates * 1e6 / us
-    realEffective = tstates / frames * FRAME_RATE if frames else 0
-    print("Free running (flat out) for {0:.1f} seconds".format(us / 1e6))
-    print("  Chip clock            : {0}".format("{0:.0f} MHz".format(hz / 1e6) if hz else "not known (the PC)"))
-    print("  Frames                : {0:,} ({1:.1f} a second ; {2:.2f} times real speed)".format(frames,fps,fps / FRAME_RATE))
-    print("  Z80 effective clock   : {0:.3f} MHz of T-states run ({1:.2f} times the {2:.3f} MHz it gets at real speed)".format(
-        effective / 1e6,effective / realEffective if realEffective else 0,realEffective / 1e6))
-    print("  Z80 clock equivalent  : {0:.3f} MHz ({1:.2f} times the real {2:.6f} MHz crystal / 5)".format(
-        fps / FRAME_RATE * Z80_CLOCK / 1e6,fps / FRAME_RATE,Z80_CLOCK / 1e6))
-    print("  Time in the emulation : {0:.1f}% (the rest : the menu, control, the display and USB polling)".format(busy * 100 / us))
-    for core in (0,1):
-        idle = b[5 + core] - a[5 + core] if b[5 + core] >= 0 and a[5 + core] >= 0 else None
-        print("  Core {0} use            : {1}".format(core,"not known (the PC)" if idle is None else "{0:.1f}%".format(100 - idle * 100 / us)))
-
-#
-#       How the cores' time is divided, from TASKS and PROFILE a time apart.
-#
-PARTS = [("Z80","the Z80"),("video","passing the lines on (the runtime : drawing them)"),
-         ("sound","counting the sound's time, and the interrupts"),
-         ("frame","the joysticks, and the frame's own work"),("control","control.py's commands"),
-         ("menu","the menu (F12)"),("update","COMUpdate : USB and keyboard polling"),
-         ("rest","the rest of the loop (waiting, at real speed)")]
-
-def Tasks(link):
-    tasks = {}
+def Tasks(link):                                                                # name : (core, us since the last time)
     reply = link.Command("TASKS")
+    tasks = {}
     for item in reply.split(",") if reply != "" else []:
-        name,core,run = item.split(":")
-        tasks[name] = (core,int(run,16))
+        name,core,us = item.split(":")
+        tasks[name] = (int(core),int(us,16))
     return tasks
 
-def Profile(link):
-    values = link.Command("PROFILE").split()
-    return int(values[0],16),[int(v,16) for v in values[1:]]
+#
+#       The main loop's parts, from two PROFILEs a time apart.
+#
+PARTS = [("Z80","the Z80"),("video","passing the lines on (the PC : drawing them)"),
+         ("sound","counting the sound's time, and the interrupts"),
+         ("frame","the joysticks, and the frame's own work"),("control","control.py's commands"),
+         ("menu","the menu and the special keys"),("update","COMUpdate : USB and keyboard polling")]
 
-def Cores(link,seconds,speed):
+def Profile(link):
+    values = [int(v,16) for v in link.Command("PROFILE").split()]
+    return values[0],values[1:]
+
+def Measure(link,seconds,speed,cores):
     if link.Command("GETCART") == "":
         raise ControlError("No cartridge is in : cart <file> first")
     old = int(link.Command("SPEED"),16)
     paused = link.Command("STATUS").split()[0] == "1"
-    link.Command("SPEED","{0:X}".format(speed))
     link.Command("RESUME")
+    link.Command("SPEED","{0:X}".format(speed))
     try:
-        time.sleep(1)
-        s0,t0,p0 = Stats(link),Tasks(link),Profile(link)
+        time.sleep(1)                                                           # (Settle.)
+        a,p = Stats(link),Profile(link);Tasks(link)
         time.sleep(seconds)
-        s1,t1,p1 = Stats(link),Tasks(link),Profile(link)
+        b,r = Stats(link),Profile(link);tasks = Tasks(link)
     finally:
         link.Command("SPEED","{0:X}".format(old))
         if paused:
             link.Command("PAUSE")
-    us = s1[1] - s0[1]
-    rate = p1[0]
-    frames = s1[3] - s0[3]
-    print("{0} for {1:.1f} seconds : {2:.1f} frames a second ({3:.2f} times real speed)".format(
-        "Free running" if speed == 0 else "{0} times real speed".format(speed),us / 1e6,frames * 1e6 / us,
-        frames * 1e6 / us / FRAME_RATE))
-    if not t1:
-        print("(The PC has no FreeRTOS tasks : the main loop only.)")
-    run = { n:(t1[n][0],t1[n][1] - t0[n][1]) for n in t1 if n in t0 }
-    if "main" in run:                                                           # It never gives way, so FreeRTOS
-        others = sum(run[n][1] for n in run if run[n][0] == run["main"][0] and n != "main")
-        run["main"] = (run["main"][0],us - others)                              # does not count it : the rest.
-    for core in ("0","1","-"):
-        names = sorted([n for n in run if run[n][0] == core],key = lambda n: -run[n][1])
-        if not names:
-            continue
-        print()
-        print("Core {0}".format(core) if core != "-" else "Not pinned (either core)")
-        for n in names:
-            print("  {0:<16} {1:6.1f}%".format(n,run[n][1] * 100 / us))
-            if n == "main":
-                total = sum(b - a for a,b in zip(p0[1],p1[1]))
-                for (short,long),a,b in zip(PARTS,p0[1],p1[1]):
-                    print("      {0:<10} {1:6.1f}%   {2}".format(short,(b - a) * 100 / (us * rate / 1e6),long))
-    if not t1:
-        for (short,long),a,b in zip(PARTS,p0[1],p1[1]):
-            print("  {0:<10} {1:6.1f}%   {2}".format(short,(b - a) * 100 / (us * rate / 1e6),long))
+    us,cycles,busy,frames,drawn = [b[i] - a[i] for i in range(5)]
+    print("{0} for {1:.1f} seconds".format("Flat out" if speed == 0 else "{0} times real speed".format(speed),us / 1e6))
+    print("  Frames          : {0:.1f} a second ({1:.2f} times real speed), {2:.1f} of them drawn".format(
+        frames * 1e6 / us,frames * 1e6 / us / FRAME_RATE,drawn * 1e6 / us))
+    print("  Z80             : {0:.3f}MHz of T-states run (it is stopped while the ASIC draws)".format(cycles / us))
+    print("  The machine     : {0:.1f}% of core 0, and of the rest, control, USB and waiting".format(busy * 100 / us))
+    print("  Memory free     : {0}K on the chip".format(b[5] // 1024))
+    if not cores:
+        return
+    for (short,long),x,y in zip(PARTS,p[1],r[1]):
+        print("      {0:<10} {1:6.1f}%   {2}".format(short,(y - x) * 100 / (us * r[0] / 1e6),long))
+    if not tasks:
+        print("(The PC has no tasks.)")
+    for core in (0,1,-1):
+        for n in sorted((n for n in tasks if tasks[n][0] == core and tasks[n][1] * 1000 > us),key = lambda n: -tasks[n][1]):
+            if n != "main":
+                print("  {0:<15} : {1:<14} {2:5.1f}%".format("Core {0}".format(core) if core >= 0 else "Either core",
+                      "idle" if n.startswith("IDLE") else n,tasks[n][1] * 100 / us))
 
 def Main():
     parser = argparse.ArgumentParser(description = "Control the PV-1000 emulator, on the board or in the runtime.",
@@ -371,13 +369,15 @@ def Main():
                                 (AF BC DE HL IX IY SP PC A F B C D E H L I R)
   peek <address> [count]        show memory, as the Z80 sees it
   poke <address> <byte> ...     change memory (only the RAM, $8000-$BFFF)
-  shot [local]                  the display, as a PPM file (default shot.ppm)
-  speed [n]                     show or set the speed : 1, 2, 4 or 8 times, 0 flat out
-  bench [seconds]               run flat out (free running) for a time (default 10) :
-                                the chip's clock, the Z80's effective clock and each
-                                core's use. A cartridge must be in.
-  cores [seconds] [speed]       how each core's time is divided : FreeRTOS's tasks, and
-                                the main loop's parts (default 10 seconds, free running)
+  key <keys> ...                press keys, one after another. Those joined with + go
+                                together (ctrl+f12) ; print is the menu's, scroll the debugger's
+  menu                          what the menu shows, if it is open
+  shot [local]                  save the display, as a PNG file (default shot.png), or a .ppm
+  speed [n]                     show or set the speed : 1-16 times, 0 flat out
+  bench [seconds]               run flat out for a time (default 10) : its speed. A
+                                cartridge must be in.
+  cores [seconds] [speed]       what each core, and each part of the main loop, is doing
+                                (default 10 seconds, real speed)
 
 numbers are hex ($ or 0x may go before them, # for decimal).""")
     parser.add_argument("--port",help = "the board's port (default {0}), or tcp:host:port".format(DEFAULT_PORT))
@@ -502,18 +502,32 @@ def Run(link,storage,words,args):
         print("flat out" if n == 0 else "{0} times".format(n))
     elif command == "bench":
         Need(words,0,1,"bench [seconds]")
-        Bench(link,float(words[0]) if words else 10.0)
+        Measure(link,float(words[0]) if words else 10,0,False)
     elif command == "cores":
         Need(words,0,2,"cores [seconds] [speed]")
-        Cores(link,float(words[0]) if words else 10.0,int(words[1]) if len(words) > 1 else 0)
+        Measure(link,float(words[0]) if words else 10,int(words[1]) if len(words) > 1 else 1,True)
+    elif command == "key":
+        Need(words,1,999,"key <keys> ...")
+        for keys in words:
+            PressKeys(link,keys,0.08)
+            time.sleep(0.04)
+    elif command == "menu":
+        Need(words,0,0,"menu")
+        reply = link.Command("MENU").split()
+        text = bytes.fromhex(reply[1]).decode("latin-1") if reply else ""
+        for row in range(0,len(text),40):
+            print((">" if row // 40 == int(reply[0],16) else " ") + text[row:row+40].rstrip())
+        if not reply:
+            print("It is shut")
     elif command == "shot":
         Need(words,0,1,"shot [local]")
-        local = words[0] if words else "shot.ppm"
-        link.Command("SHOT",Name("shot.ppm"))
-        data = storage.ReadAll("shot.ppm")
-        storage.Delete("shot.ppm")
-        open(local,"wb").write(data)
-        print("{0} : {1} bytes".format(local,len(data)))
+        local = words[0] if words else "shot.png"
+        rows = Picture(link)
+        if local.lower().endswith(".ppm"):
+            open(local,"wb").write(b"P6\n1280 720\n255\n" + b"".join(rows))
+        else:
+            SavePNG(local,rows)
+        print(local)
     else:
         raise ControlError("Unknown command {0} (-h for the commands)".format(command))
 

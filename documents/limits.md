@@ -7,7 +7,7 @@ The aim is a basic emulation that runs the PV-1000's games, not cycle accuracy. 
 - **Cartridges**: up to 32K, at $0000–$7FFF. A smaller ROM is padded to 8K, 16K or 32K with $FF, and repeated through the 32K. The real console's ROM mirroring is not documented. No game reads past its own ROM, apart from Dirty Chameleon under random input (`mirror.md`).
 - **RAM**: 2K, repeated 8 times through $8000–$BFFF. Every game keeps its RAM at $B800–$BFFF. $C000–$FFFF reads $FF.
 - **I/O**: ports $F8–$FF are the µPD65010, decoded on the low 8 bits of the address. The other ports read $FF and ignore writes.
-- **Reset**: the µPD65010's registers are reset to 0, and $FE to $B8. The real power-on values are not known, but every game sets the registers itself (`aistatus.md`).
+- **Reset**: the µPD65010's registers are reset to 0, and $FE to $B8. The real power-on values are not known, but every game sets the registers itself (`development/changes.md`).
 - **NTSC only**: 262 lines, 59.30 frames a second, as on the Japanese console.
 
 ## The Z80

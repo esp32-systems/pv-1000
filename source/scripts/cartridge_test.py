@@ -11,8 +11,8 @@
 # *******************************************************************************************
 # *******************************************************************************************
 #
-#       Needs build/pv1000test (make accesstest in source/apps/pv1000). Each cartridge in
-#       roms/ and roms/inufoto/ is run flat out for the time given (default 300 seconds),
+#       Needs build/pv1000test (make accesstest in source/pv1000). Each cartridge in
+#       disks/ and disks/inufoto/ is run flat out for the time given (default 300 seconds),
 #       several at once, with both joysticks pressed at random. The record each makes is
 #       checked :
 #
@@ -37,7 +37,7 @@ RAM_LOW,RAM_HIGH = 0xB800,0xBFFF                                                
 
 def Cartridges():
     found = []
-    for folder,pattern in (("roms",r"\.bin$"),(os.path.join("roms","inufoto"),r"\.rom$")):
+    for folder,pattern in (("disks",r"\.bin$"),(os.path.join("disks","inufoto"),r"\.rom$")):
         path = os.path.join(ROOT,folder)
         for name in sorted(os.listdir(path),key = str.lower):
             if re.search(pattern,name,re.I):
@@ -202,7 +202,7 @@ def Main():
         print("Written",args.output)
         return
     if not os.path.exists(EMULATOR):
-        sys.exit("No {0} : make accesstest in source/apps/pv1000".format(EMULATOR))
+        sys.exit("No {0} : make accesstest in source/pv1000".format(EMULATOR))
     os.makedirs(args.work,exist_ok = True)
     if os.path.exists(os.path.join(args.work,"frames.txt")):
         os.remove(os.path.join(args.work,"frames.txt"))

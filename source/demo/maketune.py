@@ -20,7 +20,7 @@
 #       For the melody and the bass : HOLD ($FF) keeps the note that is playing ; REST (63)
 #       stops the square ; anything else is a new note's P (bits 0-5 of $F8-$FA).
 #
-#       A square plays 8739Hz / (63 - P) (documents/technical.md), so a note of f Hz is
+#       A square plays 8739Hz / (63 - P) (documents/development/hardware.md), so a note of f Hz is
 #       P = 63 - 8739 / f, rounded. That is coarse at the top (a step of P is a big step in
 #       pitch), and the lowest note is 8739 / 62 = 141Hz, so the tune is kept between D3 and
 #       D5. (It is a little out of tune, as the PV-1000's own games are.)

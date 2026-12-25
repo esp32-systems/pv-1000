@@ -11,7 +11,7 @@
 # *******************************************************************************************
 # *******************************************************************************************
 #
-#       Needs build/pv1000 (make emulator) and roms/demo/enhtest.bin (make, here).
+#       Needs build/pv1000 (make emulator) and disks/demo/enhtest.bin (make, here).
 #
 #       1.  The emulator is started headless, with the control link (-control).
 #       2.  The cartridge's own results (bits 0, 1 and 2) are read from $BF00 and checked.
@@ -34,7 +34,7 @@ import math,os,struct,subprocess,sys,tempfile,time,wave
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__),"..",".."))
 EMULATOR = os.path.join(ROOT,"build","pv1000")
 CONTROL = os.path.join(ROOT,"source","scripts","control.py")
-CARTRIDGE = os.path.join(ROOT,"roms","demo","enhtest.bin")
+CARTRIDGE = os.path.join(ROOT,"disks","demo","enhtest.bin")
 
 #
 #       Where a PV-1000 pixel is on the 1280 x 720 display, with 32 columns shown : each is
@@ -144,7 +144,7 @@ def SoundChecks():
 
 def main():
     if not os.path.exists(CARTRIDGE) or not os.path.exists(EMULATOR):
-        sys.exit("Needs build/pv1000 and roms/demo/enhtest.bin : make emulator, then make in source/demo")
+        sys.exit("Needs build/pv1000 and disks/demo/enhtest.bin : make emulator, then make in source/demo")
     emulator = subprocess.Popen([EMULATOR,"-headless","-control","-cart",CARTRIDGE],
                                 stdout = subprocess.DEVNULL,stderr = subprocess.DEVNULL)
     try:
