@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 25th December 2026 : version 1.0
+
+- **Version 1.0 is released.**
+
 ## 25th December 2026 : the reference design
 
 It now follows `common/reference.md`. No game's picture or sound changed (`../validation.md`).
