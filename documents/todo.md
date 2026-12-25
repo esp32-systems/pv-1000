@@ -13,4 +13,3 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 
 - Listen to the sound, and play each game by hand.
 - Enhancements that are written down but not made : see `enhancements.md`.
-- **The cartridges are still in older commits**, though not in this one. They have to come out of the history before this is ever pushed. See `development/sources.md`.

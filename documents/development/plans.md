@@ -162,5 +162,5 @@ The owner asked for each system to be brought up to `common/reference.md`.
 
 ### Put off till later
 
-- **How should the cartridges come out of the history ?** Nothing has been rewritten. A new repository, starting from this commit, would be the simplest. Meanwhile it has no remote, and mustn't be pushed.
+- **The cartridges** came out of the whole history on 25th December 2026. Nothing else is put off.
 - **Should `DSPRowOutputSpans()` go in the C128's `display` ?** It is only here for now.

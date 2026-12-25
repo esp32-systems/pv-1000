@@ -34,4 +34,4 @@ The emulator was written from the documents and information below. No code was c
 ## The licence, and what may be published
 
 - **MIT** (`LICENSE`), with the parts by others in `NOTICE`. Nothing here is from xemu, or any other emulator.
-- **The commercial games, and Inufuto's, were committed until 25th December 2026** (in `roms/`), and are still in older commits. The commercial ones are copyright, and no licence was found for Inufuto's. This repository must not be pushed anywhere until they are out of its history.
+- **The commercial games, and Inufuto's, were committed until 25th December 2026** (in `roms/`), and came out of the whole history on 25th December 2026. The commercial ones are copyright, and no licence was found for Inufuto's.
