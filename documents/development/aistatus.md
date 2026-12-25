@@ -6,7 +6,7 @@ Read this first. It is for whoever picks the project up.
 
 ## What it is
 
-An emulator of the Casio PV-1000, a games console of 1983, for the Olimex ESP32-P4-PC and for the PC with SDL3. It works : all 13 commercial games and 22 homebrew ones run. It also has enhancements of its own (`../enhancements.md`), some still only designed.
+An emulator of the Casio PV-1000, a games console of 1983, for the Olimex ESP32-P4-PC and for the PC with SDL3. It works : all 13 commercial games and 22 homebrew ones run. It also has enhancements of its own (`../enhancements.md`).
 
 It follows the reference design, `/aux/systems/common/reference.md`, and `/aux/systems/commodore-128`, which it describes.
 
