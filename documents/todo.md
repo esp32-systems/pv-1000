@@ -5,4 +5,3 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 ## For the owner
 
 - Listen to the sound, and play each game by hand.
-- Enhancements that are written down but not made : see `enhancements.md`.

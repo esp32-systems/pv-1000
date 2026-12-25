@@ -128,15 +128,3 @@ The shape's bits are the AY's:
 | 2 | Attack | 1: the first cycle goes up (0 to 15); 0: down (15 to 0) |
 | 1 | Alternate | 1: each cycle goes the other way from the last |
 | 0 | Hold | 1: after the first cycle, the level stays where it ended (with Alternate, where the next cycle would have started) |
-
-## 6. The keyboard
-
-Todo
-
-## 7. Files
-
-Todo
-
-8. ## Scrolling
-
-   Todo
