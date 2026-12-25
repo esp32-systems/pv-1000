@@ -65,6 +65,24 @@ void DSPRowOutput(uint8_t *row,int x,int width,int y,int rows) {
 }
 
 /**
+ * @brief      Copy parts of a row built to the frame buffer : each span (first byte, bytes)
+ *             to each of the lines. (The board does this by DMA.)
+ *
+ * @param      row     The row
+ * @param[in]  spans   Pairs : the first byte (of DSP_STRIDE), and how many bytes
+ * @param[in]  count   How many spans
+ * @param[in]  y       The first line they go to
+ * @param[in]  rows    How many lines (each the same)
+ */
+void DSPRowOutputSpans(uint8_t *row,const uint16_t *spans,int count,int y,int rows) {
+    for (int r = 0;r < rows;r++) {
+        for (int s = 0;s < count;s++) {
+            memcpy(frameBuffer + (y + r) * DSP_STRIDE + spans[2 * s],row + spans[2 * s],spans[2 * s + 1]);
+        }
+    }
+}
+
+/**
  * @brief      Show the frame buffer, scaled to fit the window.
  *
  * @param      surface  The window's surface ; NULL (headless) draws nothing.

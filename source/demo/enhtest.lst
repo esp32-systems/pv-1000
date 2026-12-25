@@ -1,0 +1,1246 @@
+              	; --------------------------------------
+              	; zasm: assemble "enhtest.asm"
+              	; date: 2026-12-20 21:45:42
+              	; --------------------------------------
+
+
+              	; *******************************************************************************************
+              	; *******************************************************************************************
+              	;
+              	;       Name :      enhtest.asm
+              	;       Purpose :   A test cartridge for the enhancements' control register (port $00) :
+              	;                   every bit, checked headlessly (source/demo/enhtest.py).
+              	;       Date :      20th December 2026
+              	;       Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
+              	;
+              	; *******************************************************************************************
+              	; *******************************************************************************************
+              	;
+              	;       Part 1 tests the memory and speed bits (0, 1 and 2), and leaves its results at
+              	;       RESULTS ($BF00). That address is in the 2K that is always there, with the 32K bit on
+              	;       or off, so enhtest.py can read it with control.py's peek. RESULTS+$1F is set to $AA
+              	;       when part 1 is done.
+              	;
+              	;       Part 2 sets up a screen for the video bits (3, 4 and 5), for a screenshot :
+              	;
+              	;           bit 3   all 32 columns : '<' in columns 0 and 1, '>' in columns 30 and 31, on
+              	;                   every row, which only show in 32 columns.
+              	;           bit 5   the Tile Mask : rows of 'TILE MASK' in colours 1 to 7.
+              	;           bit 4   sprites : the letter 'F' at 1x, 2x, 4x and 8x, and with each flip, and
+              	;                   two balls overlapping (sprite 0 must be on top of sprite 1).
+              	;
+              	;       Part 3 tests the sound bit (6), for a recording (pv1000 -wav). Channel 3 plays a
+              	;       sequence of sounds, each 60 frames (about a second), the screen left as part 2 set
+              	;       it. The sound is off until it starts, so enhtest.py finds its start by the first
+              	;       sound :
+              	;
+              	;           0   a square, P = 33 (291Hz), bit 6 off : the PV-1000's own
+              	;           1   bit 6 on, the volume 15 : the same as 0
+              	;           2   the volume 9 : 6 steps of 3dB down, so 1/8 of 0
+              	;           3   the volume 15, the noise period 62 : noise
+              	;           4   the noise period 0 (the square again), the volume from the envelope : shape
+              	;               0 (15 down to 0, then 0), period 545 (0.5 seconds)
+              	;           5   bit 6 off again : the same as 0 (the volume and the envelope are not used)
+              	;           6   the sound off ($FB = 0) : silent
+              	;
+              	;       The results, a byte each (the value expected) :
+              	;
+              	;           +$00  $B800 after $11 written to $8000, 32K off ($11 : the 2K is mirrored)
+              	;           +$01  $C000, 32K off ($FF : nothing there)
+              	;           +$02  $B800 after $22 written to $8000, 32K on ($11 : no longer mirrored)
+              	;           +$03  $8000, 32K on ($22)
+              	;           +$04  $C000 after $33 written to it, 32K on ($33)
+              	;           +$05  $FFFF after $44 written to it, 32K on ($44)
+              	;           +$06  $8000, 32K off again ($11 : the mirror of $B800 again)
+              	;           +$07  $C000, 32K off again ($FF)
+              	;           +$08  $3F00 as the cartridge has it (ROMBYTE)
+              	;           +$09  $3F00 after $5A written to it, ROM write off (ROMBYTE : not written)
+              	;           +$0A  $3F00 after $5A written to it, ROM write on ($5A)
+              	;           +$0B  $7F00 (the cartridge's second copy), ROM write on (ROMBYTE : the copies
+              	;                 are separate)
+              	;           +$0C  $3F00 after $A5 written to it, ROM write off again ($5A : not written)
+              	;           +$0D  +$0E  loops counted in one frame, normal speed (low, high)
+              	;           +$0F  +$10  loops counted in one frame, faster CPU (low, high)
+              	;           +$1F  $AA : part 1 is done
+              	;
+              	
+              	; *******************************************************************************************
+              	;
+              	;                                       Constants
+              	;
+              	; *******************************************************************************************
+              	
+0000:         	CONTROL         equ     $00                     ; The enhancements' control register
+0001:         	TILEMASKPORT    equ     $01                     ; The Tile Mask table's address / 256
+0002:         	SPRITEPORT      equ     $02                     ; The sprite table's address / 256
+00FB:         	SOUND           equ     $FB                     ; The ASIC's sound control
+00FC:         	IRQENABLE       equ     $FC                     ; The ASIC's interrupt enables
+00FD:         	JOYSTICK        equ     $FD                     ; Writing acknowledges the prerender IRQ
+00FE:         	TILEMAPPORT     equ     $FE                     ; Where the tile map is
+00FF:         	DISPLAY         equ     $FF                     ; Pattern bank, display on/off, border colour
+              	
+0001:         	CTL_RAM32       equ     $01                     ; The control register's bits
+0002:         	CTL_ROMWRITE    equ     $02
+0004:         	CTL_FAST        equ     $04
+0008:         	CTL_WIDE        equ     $08
+0010:         	CTL_SPRITES     equ     $10
+0020:         	CTL_TILEMASK    equ     $20
+0040:         	CTL_SOUND       equ     $40
+0039:         	PART2CONTROL    equ     CTL_RAM32+CTL_WIDE+CTL_SPRITES+CTL_TILEMASK
+              	
+00FA:         	SQUARE3         equ     $FA                     ; Channel 3's square : P
+0030:         	CHANNEL3        equ     $30                     ; Channel 3's enhancement : + 0 the volume,
+              	                                                ; + 1 the noise period, + 2 + 3 the envelope's
+              	                                                ; period, + 4 its shape
+              	
+B800:         	TILEMAP         equ     $B800                   ; The tile map
+BB00:         	TILEMAPEND      equ     TILEMAP+32*24           ; Just past its end
+C000:         	TILEMASK        equ     $C000                   ; The Tile Mask table (32K on)
+C400:         	SPRITES         equ     $C400                   ; The sprite table (32K on)
+BF00:         	RESULTS         equ     $BF00                   ; Part 1's results (always there)
+BF80:         	FRAMES          equ     $BF80                   ; Counted by the interrupt
+              	
+3F00:         	ROMTEST         equ     $3F00                   ; A byte of the cartridge, to write to
+00C3:         	ROMBYTE         equ     $C3                     ; What is there (see the end of this file)
+              	
+001C:         	TILE_LT         equ     '<'-$20                 ; Tiles : a character - $20
+001E:         	TILE_GT         equ     '>'-$20
+0026:         	TILE_F          equ     'F'-$20
+0040:         	TILE_BALL       equ     $40                     ; The first ball
+              	
+              	#target rom
+0000:         	#code ROM,0,$4000                               ; A 16K cartridge
+              	
+0000: C34500  	        jp      Start
+              	
+              	; *******************************************************************************************
+              	;
+              	;       The interrupt : the prerender interrupt, once a frame. It counts the frames at
+              	;       FRAMES, which part 1 uses to time its loops.
+              	;
+              	; *******************************************************************************************
+              	
+              	        org     $0038
+0038:         	Interrupt:
+0038: F5      	        push    af
+0039: E5      	        push    hl
+003A: D3FD    	        out     (JOYSTICK),a                    ; Acknowledge it
+003C: 2180BF  	        ld      hl,FRAMES                       ; One more frame
+003F: 34      	        inc     (hl)
+0040: E1      	        pop     hl
+0041: F1      	        pop     af
+0042: FB      	        ei
+0043: ED4D    	        reti
+              	
+              	; *******************************************************************************************
+              	;
+              	;                                       Setting up
+              	;
+              	; *******************************************************************************************
+              	
+0045:         	Start:
+0045: F3      	        di
+0046: 3100C0  	        ld      sp,$C000                        ; The stack : below $C000, in the 2K's mirror
+0049: ED56    	        im      1                               ; ($BFxx down, so always there.)
+004B: AF      	        xor     a
+004C: D300    	        out     (CONTROL),a                     ; Every enhancement off (as after a reset)
+004E: D3FB    	        out     (SOUND),a                       ; Sound off
+0050: D3FC    	        out     (IRQENABLE),a                   ; No interrupts yet
+0052: 3EB8    	        ld      a,TILEMAP/256
+0054: D3FE    	        out     (TILEMAPPORT),a                 ; The tile map at $B800
+0056: 3E20    	        ld      a,$20
+0058: D3FF    	        out     (DISPLAY),a                     ; Patterns from $2000, display on, black border
+005A: 2100BF  	        ld      hl,RESULTS                      ; Clear the results and the frame count
+005D: 1101BF  	        ld      de,RESULTS+1                    ; ($BF00-$BFFF)
+0060: 01FF00  	        ld      bc,$FF
+0063: 3600    	        ld      (hl),0
+0065: EDB0    	        ldir
+              	
+              	; *******************************************************************************************
+              	;
+              	;       Part 1 : bit 0, 32K of RAM.
+              	;
+              	; *******************************************************************************************
+              	
+0067: DD2100BF	        ld      ix,RESULTS                      ; IX : the results
+              	;
+              	;       Off : the 2K is seen 8 times in $8000-$BFFF, and $C000 up is nothing.
+              	;
+006B: 3E11    	        ld      a,$11
+006D: 320080  	        ld      ($8000),a                       ; Written at $8000 ...
+0070: 3A00B8  	        ld      a,($B800)                       ; ... seen at $B800
+0073: DD7700  	        ld      (ix+$00),a
+0076: 3A00C0  	        ld      a,($C000)                       ; Nothing : $FF
+0079: DD7701  	        ld      (ix+$01),a
+              	;
+              	;       On : 32K, every address its own.
+              	;
+007C: 3E01    	        ld      a,CTL_RAM32
+007E: D300    	        out     (CONTROL),a
+0080: 3E22    	        ld      a,$22
+0082: 320080  	        ld      ($8000),a                       ; $8000 is now separate from $B800
+0085: 3A00B8  	        ld      a,($B800)
+0088: DD7702  	        ld      (ix+$02),a
+008B: 3A0080  	        ld      a,($8000)
+008E: DD7703  	        ld      (ix+$03),a
+0091: 3E33    	        ld      a,$33                           ; $C000 and $FFFF are RAM now
+0093: 3200C0  	        ld      ($C000),a
+0096: 3A00C0  	        ld      a,($C000)
+0099: DD7704  	        ld      (ix+$04),a
+009C: 3E44    	        ld      a,$44
+009E: 32FFFF  	        ld      ($FFFF),a
+00A1: 3AFFFF  	        ld      a,($FFFF)
+00A4: DD7705  	        ld      (ix+$05),a
+              	;
+              	;       Off again : back to the mirrors.
+              	;
+00A7: AF      	        xor     a
+00A8: D300    	        out     (CONTROL),a
+00AA: 3A0080  	        ld      a,($8000)                       ; The mirror of $B800 again
+00AD: DD7706  	        ld      (ix+$06),a
+00B0: 3A00C0  	        ld      a,($C000)                       ; Nothing again
+00B3: DD7707  	        ld      (ix+$07),a
+              	
+              	; *******************************************************************************************
+              	;
+              	;       Part 1 : bit 1, the cartridge's space made writable.
+              	;
+              	; *******************************************************************************************
+              	
+00B6: 3A003F  	        ld      a,(ROMTEST)                     ; As the cartridge has it
+00B9: DD7708  	        ld      (ix+$08),a
+00BC: 3E5A    	        ld      a,$5A                           ; Off : writing does nothing
+00BE: 32003F  	        ld      (ROMTEST),a
+00C1: 3A003F  	        ld      a,(ROMTEST)
+00C4: DD7709  	        ld      (ix+$09),a
+00C7: 3E02    	        ld      a,CTL_ROMWRITE                  ; On : it can be written
+00C9: D300    	        out     (CONTROL),a
+00CB: 3E5A    	        ld      a,$5A
+00CD: 32003F  	        ld      (ROMTEST),a
+00D0: 3A003F  	        ld      a,(ROMTEST)
+00D3: DD770A  	        ld      (ix+$0A),a
+00D6: 3A007F  	        ld      a,(ROMTEST+$4000)               ; The 16K cartridge's second copy, at $4000 on :
+00D9: DD770B  	        ld      (ix+$0B),a                      ; not changed (the copies are separate)
+00DC: AF      	        xor     a                               ; Off again : read only, but what was written
+00DD: D300    	        out     (CONTROL),a                     ; stays (until a reset)
+00DF: 3EA5    	        ld      a,$A5
+00E1: 32003F  	        ld      (ROMTEST),a
+00E4: 3A003F  	        ld      a,(ROMTEST)
+00E7: DD770C  	        ld      (ix+$0C),a
+              	
+              	; *******************************************************************************************
+              	;
+              	;       Part 1 : bit 2, the faster CPU. A loop is counted for one whole frame, at normal
+              	;       speed then faster : the frames are counted by the interrupt.
+              	;
+              	; *******************************************************************************************
+              	
+00EA: 3E01    	        ld      a,$01                           ; The prerender interrupt on
+00EC: D3FC    	        out     (IRQENABLE),a
+00EE: FB      	        ei
+00EF: CD0E01  	        call    CountFrame                      ; Normal speed
+00F2: DD730D  	        ld      (ix+$0D),e
+00F5: DD720E  	        ld      (ix+$0E),d
+00F8: 3E04    	        ld      a,CTL_FAST                      ; Faster
+00FA: D300    	        out     (CONTROL),a
+00FC: CD0E01  	        call    CountFrame
+00FF: DD730F  	        ld      (ix+$0F),e
+0102: DD7210  	        ld      (ix+$10),d
+0105: AF      	        xor     a                               ; Back to normal
+0106: D300    	        out     (CONTROL),a
+0108: DD361FAA	        ld      (ix+$1F),$AA                    ; Part 1 done
+010C: 1810    	        jr      Part2
+              	
+              	;
+              	;       Count round a loop from one frame's start to the next. Returns DE : the count.
+              	;
+010E:         	CountFrame:
+010E: 2180BF  	        ld      hl,FRAMES
+0111: 7E      	        ld      a,(hl)                          ; Wait for the next frame to start ...
+0112:         	CountWait:
+0112: BE      	        cp      (hl)
+0113: 28FD    	        jr      z,CountWait
+0115: 7E      	        ld      a,(hl)                          ; ... then count until the one after
+0116: 110000  	        ld      de,0
+0119:         	CountLoop:
+0119: 13      	        inc     de                              ; One more time round
+011A: BE      	        cp      (hl)                            ; The frame changed ?
+011B: 28FC    	        jr      z,CountLoop
+011D: C9      	        ret
+              	
+              	; *******************************************************************************************
+              	;
+              	;       Part 2 : the video bits, for a screenshot.
+              	;
+              	; *******************************************************************************************
+              	
+011E:         	Part2:
+011E: F3      	        di
+011F: 3E39    	        ld      a,PART2CONTROL
+0121: D300    	        out     (CONTROL),a                     ; 32K (for the tables), 32 columns, sprites, mask
+0123: 3EC0    	        ld      a,TILEMASK/256
+0125: D301    	        out     (TILEMASKPORT),a
+0127: 3EC4    	        ld      a,SPRITES/256
+0129: D302    	        out     (SPRITEPORT),a
+              	;
+              	;       The tile map : spaces, with '<' in columns 0-1 and '>' in columns 30-31 on every row.
+              	;       The Tile Mask : white (all three colours) everywhere to start with.
+              	;
+012B: 2100B8  	        ld      hl,TILEMAP                      ; Spaces
+012E: 1101B8  	        ld      de,TILEMAP+1
+0131: 01FF02  	        ld      bc,32*24-1
+0134: 3600    	        ld      (hl),0
+0136: EDB0    	        ldir
+0138: 2100C0  	        ld      hl,TILEMASK                     ; White : bits 1, 2, 3
+013B: 1101C0  	        ld      de,TILEMASK+1
+013E: 01FF02  	        ld      bc,32*24-1
+0141: 360E    	        ld      (hl),$0E
+0143: EDB0    	        ldir
+0145: 2100B8  	        ld      hl,TILEMAP                      ; The edges, on each of the 24 rows,
+0148: 112000  	        ld      de,32                           ; a row apart
+014B:         	Edges:
+014B: 361C    	        ld      (hl),TILE_LT                    ; Columns 0 and 1
+014D: 23      	        inc     hl
+014E: 361C    	        ld      (hl),TILE_LT
+0150: E5      	        push    hl
+0151: 011D00  	        ld      bc,29                           ; Columns 30 and 31
+0154: 09      	        add     hl,bc
+0155: 361E    	        ld      (hl),TILE_GT
+0157: 23      	        inc     hl
+0158: 361E    	        ld      (hl),TILE_GT
+015A: E1      	        pop     hl
+015B: 2B      	        dec     hl                              ; Back to column 0, then the next row
+015C: 19      	        add     hl,de
+015D: 7C      	        ld      a,h                             ; (BC is used for the add, so the rows are
+              	                                                ; counted by the address : up to the end.)
+015E: FEBB    	        cp      TILEMAPEND>>8                   ; (The high byte ...
+0160: 20E9    	        jr      nz,Edges
+0162: 7D      	        ld      a,l
+0163: FE00    	        cp      TILEMAPEND&$FF                  ; ... then the low.)
+0165: 20E4    	        jr      nz,Edges
+              	;
+              	;       The Tile Mask : 'TILE MASK' on rows 2 to 8, in colours 1 to 7 (the mask : the
+              	;       colour x 2), at column 4.
+              	;
+0167: 0E01    	        ld      c,1                             ; The colour
+0169: 2144B8  	        ld      hl,TILEMAP+2*32+4               ; Row 2, column 4
+016C:         	MaskRow:
+016C: E5      	        push    hl
+016D: 110502  	        ld      de,Message
+0170:         	MaskCharacter:
+0170: 1A      	        ld      a,(de)
+0171: B7      	        or      a
+0172: 2812    	        jr      z,MaskRowDone
+0174: D620    	        sub     $20                             ; The tile
+0176: 77      	        ld      (hl),a
+0177: 7C      	        ld      a,h                             ; The mask : $0800 on ($B8xx -> $C0xx)
+0178: C608    	        add     a,$08
+017A: 67      	        ld      h,a
+017B: 79      	        ld      a,c
+017C: 87      	        add     a,a
+017D: 77      	        ld      (hl),a
+017E: 7C      	        ld      a,h
+017F: D608    	        sub     $08
+0181: 67      	        ld      h,a
+0182: 23      	        inc     hl
+0183: 13      	        inc     de
+0184: 18EA    	        jr      MaskCharacter
+0186:         	MaskRowDone:
+0186: E1      	        pop     hl
+0187: 112000  	        ld      de,32                           ; The next row
+018A: 19      	        add     hl,de
+018B: 0C      	        inc     c
+018C: 79      	        ld      a,c
+018D: FE08    	        cp      8
+018F: 20DB    	        jr      nz,MaskRow
+              	;
+              	;       The sprites, from the table at the end : then every other sprite off screen (Y at
+              	;       the bottom, past line 191).
+              	;
+0191: 210F02  	        ld      hl,SpriteTable
+0194: 1100C4  	        ld      de,SPRITES
+0197: 012800  	        ld      bc,SpriteTableEnd-SpriteTable
+019A: EDB0    	        ldir
+019C: 2128C4  	        ld      hl,SPRITES+SpriteTableEnd-SpriteTable   ; The rest : off the bottom
+019F: 0616    	        ld      b,32-(SpriteTableEnd-SpriteTable)/4
+01A1:         	HideSprites:
+01A1: 3600    	        ld      (hl),0                          ; X
+01A3: 23      	        inc     hl
+01A4: 36FA    	        ld      (hl),250                        ; Y : below the 192 lines
+01A6: 23      	        inc     hl
+01A7: 3600    	        ld      (hl),0                          ; Tile
+01A9: 23      	        inc     hl
+01AA: 3600    	        ld      (hl),0                          ; Control
+01AC: 23      	        inc     hl
+01AD: 10F2    	        djnz    HideSprites
+              	
+              	; *******************************************************************************************
+              	;
+              	;       Part 3 : the sound bit, for a recording. Each step is 60 frames (Wait60).
+              	;
+              	; *******************************************************************************************
+              	
+01AF: FB      	        ei                                      ; (Frames are counted again.)
+01B0: 3E02    	        ld      a,$02                           ; 0 : the sound on ($FB bit 1) ...
+01B2: D3FB    	        out     (SOUND),a
+01B4: 3E21    	        ld      a,33                            ; ... a square on channel 3, P = 33 (291Hz)
+01B6: D3FA    	        out     (SQUARE3),a
+01B8: CDF901  	        call    Wait60
+              	
+01BB: 3E0F    	        ld      a,15                            ; 1 : the volume 15 ...
+01BD: D330    	        out     (CHANNEL3+0),a
+01BF: 3E79    	        ld      a,PART2CONTROL+CTL_SOUND        ; ... and bit 6 on
+01C1: D300    	        out     (CONTROL),a
+01C3: CDF901  	        call    Wait60
+              	
+01C6: 3E09    	        ld      a,9                             ; 2 : the volume 9 (-18dB)
+01C8: D330    	        out     (CHANNEL3+0),a
+01CA: CDF901  	        call    Wait60
+              	
+01CD: 3E0F    	        ld      a,15                            ; 3 : the volume 15 ...
+01CF: D330    	        out     (CHANNEL3+0),a
+01D1: 3E3E    	        ld      a,62                            ; ... and noise (period 62 : the fastest)
+01D3: D331    	        out     (CHANNEL3+1),a
+01D5: CDF901  	        call    Wait60
+              	
+01D8: AF      	        xor     a                               ; 4 : the square again ...
+01D9: D331    	        out     (CHANNEL3+1),a
+01DB: 3E10    	        ld      a,$10                           ; ... its volume the envelope's ...
+01DD: D330    	        out     (CHANNEL3+0),a
+01DF: 3E21    	        ld      a,545&$FF                       ; ... which takes 0.5 seconds ...
+01E1: D332    	        out     (CHANNEL3+2),a
+01E3: 3E02    	        ld      a,545>>8
+01E5: D333    	        out     (CHANNEL3+3),a
+01E7: AF      	        xor     a                               ; ... to go from 15 to 0 (shape 0 : written,
+01E8: D334    	        out     (CHANNEL3+4),a                  ; it starts)
+01EA: CDF901  	        call    Wait60
+              	
+01ED: 3E39    	        ld      a,PART2CONTROL                  ; 5 : bit 6 off : the square at full again
+01EF: D300    	        out     (CONTROL),a
+01F1: CDF901  	        call    Wait60
+              	
+01F4: AF      	        xor     a                               ; 6 : the sound off
+01F5: D3FB    	        out     (SOUND),a
+01F7:         	Forever:
+01F7: 18FE    	        jr      Forever                         ; Done
+              	
+              	;
+              	;       Wait for 60 frames to start (the interrupt counts them at FRAMES).
+              	;
+01F9:         	Wait60:
+01F9: 063C    	        ld      b,60
+01FB:         	Wait60Frame:
+01FB: 2180BF  	        ld      hl,FRAMES
+01FE: 7E      	        ld      a,(hl)                          ; Wait for FRAMES to change
+01FF:         	Wait60Wait:
+01FF: BE      	        cp      (hl)
+0200: 28FD    	        jr      z,Wait60Wait
+0202: 10F7    	        djnz    Wait60Frame
+0204: C9      	        ret
+              	
+0205:         	Message:
+0205: 54494C45	        db      "TILE MASK",0
+0209: 204D4153	
+020D: 4B00    	
+              	
+              	;
+              	;       The sprites shown : X, Y (the centre), tile, control (bits 0-1 size, 2 vertical flip,
+              	;       3 horizontal flip). Its left is X - 4 x size, its top Y - 4 x size : the pixel and
+              	;       line it starts at are given. Sprite 0 overlaps sprite 1, and is on top.
+              	;
+020F:         	SpriteTable:
+020F: 64684000	        db      100,104,TILE_BALL+0,$00         ; 0 : a ball (pixel 96, line 100) ...
+0213: 6C704101	        db      108,112,TILE_BALL+1,$01         ; 1 : ... over a bigger one, 2x (100, 104)
+0217: 14642600	        db      20,100,TILE_F,$00               ; 2 : 'F' 1x (16, 96)
+021B: 28682601	        db      40,104,TILE_F,$01               ; 3 : 'F' 2x (32, 96)
+021F: 48702602	        db      72,112,TILE_F,$02               ; 4 : 'F' 4x (56, 96)
+0223: 30A82603	        db      48,168,TILE_F,$03               ; 5 : 'F' 8x (16, 136)
+0227: 9A682605	        db      154,104,TILE_F,$05              ; 6 : 'F' 2x, flipped vertically (146, 96)
+022B: B8682609	        db      184,104,TILE_F,$09              ; 7 : 'F' 2x, flipped horizontally (176, 96)
+022F: D668260D	        db      214,104,TILE_F,$0D              ; 8 : 'F' 2x, flipped both ways (206, 96)
+0233: 04AE2601	        db      4,174,TILE_F,$01                ; 9 : 'F' 2x, half off the left (-4, 166)
+0237:         	SpriteTableEnd:
+              	
+              	        org     $2000                           ; The patterns : pattern bank 1
+              	
+              	#include "patterns.inc"
+              	; Made by makepatterns.py : do not edit.
+              	
+2000:         	Patterns:							; Tile 0 : at the pattern bank's start
+              	; Tile $00 : ' '
+2000: 00000000		db	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+2004: 00...   	
+2010: 00000000		db	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+2014: 00...   	
+              	; Tile $01 : '!'
+2020: 10101010		db	$10,$10,$10,$10,$10,$00,$10,$00,$10,$10,$10,$10,$10,$00,$10,$00
+2024: 10001000	
+2028: 10101010	
+202C: 10001000	
+2030: 10101010		db	$10,$10,$10,$10,$10,$00,$10,$00,$10,$10,$10,$10,$10,$00,$10,$00
+2034: 10001000	
+2038: 10101010	
+203C: 10001000	
+              	; Tile $02 : '"'
+2040: 28282800		db	$28,$28,$28,$00,$00,$00,$00,$00,$28,$28,$28,$00,$00,$00,$00,$00
+2044: 00000000	
+2048: 28282800	
+204C: 00000000	
+2050: 28282800		db	$28,$28,$28,$00,$00,$00,$00,$00,$28,$28,$28,$00,$00,$00,$00,$00
+2054: 00000000	
+2058: 28282800	
+205C: 00000000	
+              	; Tile $03 : '#'
+2060: 28287C28		db	$28,$28,$7C,$28,$7C,$28,$28,$00,$28,$28,$7C,$28,$7C,$28,$28,$00
+2064: 7C282800	
+2068: 28287C28	
+206C: 7C282800	
+2070: 28287C28		db	$28,$28,$7C,$28,$7C,$28,$28,$00,$28,$28,$7C,$28,$7C,$28,$28,$00
+2074: 7C282800	
+2078: 28287C28	
+207C: 7C282800	
+              	; Tile $04 : '$'
+2080: 103C5038		db	$10,$3C,$50,$38,$14,$78,$10,$00,$10,$3C,$50,$38,$14,$78,$10,$00
+2084: 14781000	
+2088: 103C5038	
+208C: 14781000	
+2090: 103C5038		db	$10,$3C,$50,$38,$14,$78,$10,$00,$10,$3C,$50,$38,$14,$78,$10,$00
+2094: 14781000	
+2098: 103C5038	
+209C: 14781000	
+              	; Tile $05 : '%'
+20A0: 60640810		db	$60,$64,$08,$10,$20,$4C,$0C,$00,$60,$64,$08,$10,$20,$4C,$0C,$00
+20A4: 204C0C00	
+20A8: 60640810	
+20AC: 204C0C00	
+20B0: 60640810		db	$60,$64,$08,$10,$20,$4C,$0C,$00,$60,$64,$08,$10,$20,$4C,$0C,$00
+20B4: 204C0C00	
+20B8: 60640810	
+20BC: 204C0C00	
+              	; Tile $06 : '&'
+20C0: 30485020		db	$30,$48,$50,$20,$54,$48,$34,$00,$30,$48,$50,$20,$54,$48,$34,$00
+20C4: 54483400	
+20C8: 30485020	
+20CC: 54483400	
+20D0: 30485020		db	$30,$48,$50,$20,$54,$48,$34,$00,$30,$48,$50,$20,$54,$48,$34,$00
+20D4: 54483400	
+20D8: 30485020	
+20DC: 54483400	
+              	; Tile $07 : '''
+20E0: 30102000		db	$30,$10,$20,$00,$00,$00,$00,$00,$30,$10,$20,$00,$00,$00,$00,$00
+20E4: 00000000	
+20E8: 30102000	
+20EC: 00000000	
+20F0: 30102000		db	$30,$10,$20,$00,$00,$00,$00,$00,$30,$10,$20,$00,$00,$00,$00,$00
+20F4: 00000000	
+20F8: 30102000	
+20FC: 00000000	
+              	; Tile $08 : '('
+2100: 08102020		db	$08,$10,$20,$20,$20,$10,$08,$00,$08,$10,$20,$20,$20,$10,$08,$00
+2104: 20100800	
+2108: 08102020	
+210C: 20100800	
+2110: 08102020		db	$08,$10,$20,$20,$20,$10,$08,$00,$08,$10,$20,$20,$20,$10,$08,$00
+2114: 20100800	
+2118: 08102020	
+211C: 20100800	
+              	; Tile $09 : ')'
+2120: 20100808		db	$20,$10,$08,$08,$08,$10,$20,$00,$20,$10,$08,$08,$08,$10,$20,$00
+2124: 08102000	
+2128: 20100808	
+212C: 08102000	
+2130: 20100808		db	$20,$10,$08,$08,$08,$10,$20,$00,$20,$10,$08,$08,$08,$10,$20,$00
+2134: 08102000	
+2138: 20100808	
+213C: 08102000	
+              	; Tile $0A : '*'
+2140: 0028107C		db	$00,$28,$10,$7C,$10,$28,$00,$00,$00,$28,$10,$7C,$10,$28,$00,$00
+2144: 10280000	
+2148: 0028107C	
+214C: 10280000	
+2150: 0028107C		db	$00,$28,$10,$7C,$10,$28,$00,$00,$00,$28,$10,$7C,$10,$28,$00,$00
+2154: 10280000	
+2158: 0028107C	
+215C: 10280000	
+              	; Tile $0B : '+'
+2160: 0010107C		db	$00,$10,$10,$7C,$10,$10,$00,$00,$00,$10,$10,$7C,$10,$10,$00,$00
+2164: 10100000	
+2168: 0010107C	
+216C: 10100000	
+2170: 0010107C		db	$00,$10,$10,$7C,$10,$10,$00,$00,$00,$10,$10,$7C,$10,$10,$00,$00
+2174: 10100000	
+2178: 0010107C	
+217C: 10100000	
+              	; Tile $0C : ','
+2180: 00000000		db	$00,$00,$00,$00,$30,$10,$20,$00,$00,$00,$00,$00,$30,$10,$20,$00
+2184: 30102000	
+2188: 00000000	
+218C: 30102000	
+2190: 00000000		db	$00,$00,$00,$00,$30,$10,$20,$00,$00,$00,$00,$00,$30,$10,$20,$00
+2194: 30102000	
+2198: 00000000	
+219C: 30102000	
+              	; Tile $0D : '-'
+21A0: 0000007C		db	$00,$00,$00,$7C,$00,$00,$00,$00,$00,$00,$00,$7C,$00,$00,$00,$00
+21A4: 00000000	
+21A8: 0000007C	
+21AC: 00000000	
+21B0: 0000007C		db	$00,$00,$00,$7C,$00,$00,$00,$00,$00,$00,$00,$7C,$00,$00,$00,$00
+21B4: 00000000	
+21B8: 0000007C	
+21BC: 00000000	
+              	; Tile $0E : '.'
+21C0: 00000000		db	$00,$00,$00,$00,$00,$30,$30,$00,$00,$00,$00,$00,$00,$30,$30,$00
+21C4: 00303000	
+21C8: 00000000	
+21CC: 00303000	
+21D0: 00000000		db	$00,$00,$00,$00,$00,$30,$30,$00,$00,$00,$00,$00,$00,$30,$30,$00
+21D4: 00303000	
+21D8: 00000000	
+21DC: 00303000	
+              	; Tile $0F : '/'
+21E0: 00040810		db	$00,$04,$08,$10,$20,$40,$00,$00,$00,$04,$08,$10,$20,$40,$00,$00
+21E4: 20400000	
+21E8: 00040810	
+21EC: 20400000	
+21F0: 00040810		db	$00,$04,$08,$10,$20,$40,$00,$00,$00,$04,$08,$10,$20,$40,$00,$00
+21F4: 20400000	
+21F8: 00040810	
+21FC: 20400000	
+              	; Tile $10 : '0'
+2200: 38444C54		db	$38,$44,$4C,$54,$64,$44,$38,$00,$38,$44,$4C,$54,$64,$44,$38,$00
+2204: 64443800	
+2208: 38444C54	
+220C: 64443800	
+2210: 38444C54		db	$38,$44,$4C,$54,$64,$44,$38,$00,$38,$44,$4C,$54,$64,$44,$38,$00
+2214: 64443800	
+2218: 38444C54	
+221C: 64443800	
+              	; Tile $11 : '1'
+2220: 10301010		db	$10,$30,$10,$10,$10,$10,$38,$00,$10,$30,$10,$10,$10,$10,$38,$00
+2224: 10103800	
+2228: 10301010	
+222C: 10103800	
+2230: 10301010		db	$10,$30,$10,$10,$10,$10,$38,$00,$10,$30,$10,$10,$10,$10,$38,$00
+2234: 10103800	
+2238: 10301010	
+223C: 10103800	
+              	; Tile $12 : '2'
+2240: 38440408		db	$38,$44,$04,$08,$10,$20,$7C,$00,$38,$44,$04,$08,$10,$20,$7C,$00
+2244: 10207C00	
+2248: 38440408	
+224C: 10207C00	
+2250: 38440408		db	$38,$44,$04,$08,$10,$20,$7C,$00,$38,$44,$04,$08,$10,$20,$7C,$00
+2254: 10207C00	
+2258: 38440408	
+225C: 10207C00	
+              	; Tile $13 : '3'
+2260: 7C081008		db	$7C,$08,$10,$08,$04,$44,$38,$00,$7C,$08,$10,$08,$04,$44,$38,$00
+2264: 04443800	
+2268: 7C081008	
+226C: 04443800	
+2270: 7C081008		db	$7C,$08,$10,$08,$04,$44,$38,$00,$7C,$08,$10,$08,$04,$44,$38,$00
+2274: 04443800	
+2278: 7C081008	
+227C: 04443800	
+              	; Tile $14 : '4'
+2280: 08182848		db	$08,$18,$28,$48,$7C,$08,$08,$00,$08,$18,$28,$48,$7C,$08,$08,$00
+2284: 7C080800	
+2288: 08182848	
+228C: 7C080800	
+2290: 08182848		db	$08,$18,$28,$48,$7C,$08,$08,$00,$08,$18,$28,$48,$7C,$08,$08,$00
+2294: 7C080800	
+2298: 08182848	
+229C: 7C080800	
+              	; Tile $15 : '5'
+22A0: 7C407804		db	$7C,$40,$78,$04,$04,$44,$38,$00,$7C,$40,$78,$04,$04,$44,$38,$00
+22A4: 04443800	
+22A8: 7C407804	
+22AC: 04443800	
+22B0: 7C407804		db	$7C,$40,$78,$04,$04,$44,$38,$00,$7C,$40,$78,$04,$04,$44,$38,$00
+22B4: 04443800	
+22B8: 7C407804	
+22BC: 04443800	
+              	; Tile $16 : '6'
+22C0: 18204078		db	$18,$20,$40,$78,$44,$44,$38,$00,$18,$20,$40,$78,$44,$44,$38,$00
+22C4: 44443800	
+22C8: 18204078	
+22CC: 44443800	
+22D0: 18204078		db	$18,$20,$40,$78,$44,$44,$38,$00,$18,$20,$40,$78,$44,$44,$38,$00
+22D4: 44443800	
+22D8: 18204078	
+22DC: 44443800	
+              	; Tile $17 : '7'
+22E0: 7C040810		db	$7C,$04,$08,$10,$20,$20,$20,$00,$7C,$04,$08,$10,$20,$20,$20,$00
+22E4: 20202000	
+22E8: 7C040810	
+22EC: 20202000	
+22F0: 7C040810		db	$7C,$04,$08,$10,$20,$20,$20,$00,$7C,$04,$08,$10,$20,$20,$20,$00
+22F4: 20202000	
+22F8: 7C040810	
+22FC: 20202000	
+              	; Tile $18 : '8'
+2300: 38444438		db	$38,$44,$44,$38,$44,$44,$38,$00,$38,$44,$44,$38,$44,$44,$38,$00
+2304: 44443800	
+2308: 38444438	
+230C: 44443800	
+2310: 38444438		db	$38,$44,$44,$38,$44,$44,$38,$00,$38,$44,$44,$38,$44,$44,$38,$00
+2314: 44443800	
+2318: 38444438	
+231C: 44443800	
+              	; Tile $19 : '9'
+2320: 3844443C		db	$38,$44,$44,$3C,$04,$08,$30,$00,$38,$44,$44,$3C,$04,$08,$30,$00
+2324: 04083000	
+2328: 3844443C	
+232C: 04083000	
+2330: 3844443C		db	$38,$44,$44,$3C,$04,$08,$30,$00,$38,$44,$44,$3C,$04,$08,$30,$00
+2334: 04083000	
+2338: 3844443C	
+233C: 04083000	
+              	; Tile $1A : ':'
+2340: 00303000		db	$00,$30,$30,$00,$30,$30,$00,$00,$00,$30,$30,$00,$30,$30,$00,$00
+2344: 30300000	
+2348: 00303000	
+234C: 30300000	
+2350: 00303000		db	$00,$30,$30,$00,$30,$30,$00,$00,$00,$30,$30,$00,$30,$30,$00,$00
+2354: 30300000	
+2358: 00303000	
+235C: 30300000	
+              	; Tile $1B : ';'
+2360: 00303000		db	$00,$30,$30,$00,$30,$10,$20,$00,$00,$30,$30,$00,$30,$10,$20,$00
+2364: 30102000	
+2368: 00303000	
+236C: 30102000	
+2370: 00303000		db	$00,$30,$30,$00,$30,$10,$20,$00,$00,$30,$30,$00,$30,$10,$20,$00
+2374: 30102000	
+2378: 00303000	
+237C: 30102000	
+              	; Tile $1C : '<'
+2380: 04081020		db	$04,$08,$10,$20,$10,$08,$04,$00,$04,$08,$10,$20,$10,$08,$04,$00
+2384: 10080400	
+2388: 04081020	
+238C: 10080400	
+2390: 04081020		db	$04,$08,$10,$20,$10,$08,$04,$00,$04,$08,$10,$20,$10,$08,$04,$00
+2394: 10080400	
+2398: 04081020	
+239C: 10080400	
+              	; Tile $1D : '='
+23A0: 00007C00		db	$00,$00,$7C,$00,$7C,$00,$00,$00,$00,$00,$7C,$00,$7C,$00,$00,$00
+23A4: 7C000000	
+23A8: 00007C00	
+23AC: 7C000000	
+23B0: 00007C00		db	$00,$00,$7C,$00,$7C,$00,$00,$00,$00,$00,$7C,$00,$7C,$00,$00,$00
+23B4: 7C000000	
+23B8: 00007C00	
+23BC: 7C000000	
+              	; Tile $1E : '>'
+23C0: 40201008		db	$40,$20,$10,$08,$10,$20,$40,$00,$40,$20,$10,$08,$10,$20,$40,$00
+23C4: 10204000	
+23C8: 40201008	
+23CC: 10204000	
+23D0: 40201008		db	$40,$20,$10,$08,$10,$20,$40,$00,$40,$20,$10,$08,$10,$20,$40,$00
+23D4: 10204000	
+23D8: 40201008	
+23DC: 10204000	
+              	; Tile $1F : '?'
+23E0: 38440408		db	$38,$44,$04,$08,$10,$00,$10,$00,$38,$44,$04,$08,$10,$00,$10,$00
+23E4: 10001000	
+23E8: 38440408	
+23EC: 10001000	
+23F0: 38440408		db	$38,$44,$04,$08,$10,$00,$10,$00,$38,$44,$04,$08,$10,$00,$10,$00
+23F4: 10001000	
+23F8: 38440408	
+23FC: 10001000	
+              	; Tile $20 : '@'
+2400: 38440434		db	$38,$44,$04,$34,$54,$54,$38,$00,$38,$44,$04,$34,$54,$54,$38,$00
+2404: 54543800	
+2408: 38440434	
+240C: 54543800	
+2410: 38440434		db	$38,$44,$04,$34,$54,$54,$38,$00,$38,$44,$04,$34,$54,$54,$38,$00
+2414: 54543800	
+2418: 38440434	
+241C: 54543800	
+              	; Tile $21 : 'A'
+2420: 38444444		db	$38,$44,$44,$44,$7C,$44,$44,$00,$38,$44,$44,$44,$7C,$44,$44,$00
+2424: 7C444400	
+2428: 38444444	
+242C: 7C444400	
+2430: 38444444		db	$38,$44,$44,$44,$7C,$44,$44,$00,$38,$44,$44,$44,$7C,$44,$44,$00
+2434: 7C444400	
+2438: 38444444	
+243C: 7C444400	
+              	; Tile $22 : 'B'
+2440: 78444478		db	$78,$44,$44,$78,$44,$44,$78,$00,$78,$44,$44,$78,$44,$44,$78,$00
+2444: 44447800	
+2448: 78444478	
+244C: 44447800	
+2450: 78444478		db	$78,$44,$44,$78,$44,$44,$78,$00,$78,$44,$44,$78,$44,$44,$78,$00
+2454: 44447800	
+2458: 78444478	
+245C: 44447800	
+              	; Tile $23 : 'C'
+2460: 38444040		db	$38,$44,$40,$40,$40,$44,$38,$00,$38,$44,$40,$40,$40,$44,$38,$00
+2464: 40443800	
+2468: 38444040	
+246C: 40443800	
+2470: 38444040		db	$38,$44,$40,$40,$40,$44,$38,$00,$38,$44,$40,$40,$40,$44,$38,$00
+2474: 40443800	
+2478: 38444040	
+247C: 40443800	
+              	; Tile $24 : 'D'
+2480: 70484444		db	$70,$48,$44,$44,$44,$48,$70,$00,$70,$48,$44,$44,$44,$48,$70,$00
+2484: 44487000	
+2488: 70484444	
+248C: 44487000	
+2490: 70484444		db	$70,$48,$44,$44,$44,$48,$70,$00,$70,$48,$44,$44,$44,$48,$70,$00
+2494: 44487000	
+2498: 70484444	
+249C: 44487000	
+              	; Tile $25 : 'E'
+24A0: 7C404078		db	$7C,$40,$40,$78,$40,$40,$7C,$00,$7C,$40,$40,$78,$40,$40,$7C,$00
+24A4: 40407C00	
+24A8: 7C404078	
+24AC: 40407C00	
+24B0: 7C404078		db	$7C,$40,$40,$78,$40,$40,$7C,$00,$7C,$40,$40,$78,$40,$40,$7C,$00
+24B4: 40407C00	
+24B8: 7C404078	
+24BC: 40407C00	
+              	; Tile $26 : 'F'
+24C0: 7C404070		db	$7C,$40,$40,$70,$40,$40,$40,$00,$7C,$40,$40,$70,$40,$40,$40,$00
+24C4: 40404000	
+24C8: 7C404070	
+24CC: 40404000	
+24D0: 7C404070		db	$7C,$40,$40,$70,$40,$40,$40,$00,$7C,$40,$40,$70,$40,$40,$40,$00
+24D4: 40404000	
+24D8: 7C404070	
+24DC: 40404000	
+              	; Tile $27 : 'G'
+24E0: 38444040		db	$38,$44,$40,$40,$4C,$44,$38,$00,$38,$44,$40,$40,$4C,$44,$38,$00
+24E4: 4C443800	
+24E8: 38444040	
+24EC: 4C443800	
+24F0: 38444040		db	$38,$44,$40,$40,$4C,$44,$38,$00,$38,$44,$40,$40,$4C,$44,$38,$00
+24F4: 4C443800	
+24F8: 38444040	
+24FC: 4C443800	
+              	; Tile $28 : 'H'
+2500: 4444447C		db	$44,$44,$44,$7C,$44,$44,$44,$00,$44,$44,$44,$7C,$44,$44,$44,$00
+2504: 44444400	
+2508: 4444447C	
+250C: 44444400	
+2510: 4444447C		db	$44,$44,$44,$7C,$44,$44,$44,$00,$44,$44,$44,$7C,$44,$44,$44,$00
+2514: 44444400	
+2518: 4444447C	
+251C: 44444400	
+              	; Tile $29 : 'I'
+2520: 38101010		db	$38,$10,$10,$10,$10,$10,$38,$00,$38,$10,$10,$10,$10,$10,$38,$00
+2524: 10103800	
+2528: 38101010	
+252C: 10103800	
+2530: 38101010		db	$38,$10,$10,$10,$10,$10,$38,$00,$38,$10,$10,$10,$10,$10,$38,$00
+2534: 10103800	
+2538: 38101010	
+253C: 10103800	
+              	; Tile $2A : 'J'
+2540: 1C080808		db	$1C,$08,$08,$08,$08,$48,$30,$00,$1C,$08,$08,$08,$08,$48,$30,$00
+2544: 08483000	
+2548: 1C080808	
+254C: 08483000	
+2550: 1C080808		db	$1C,$08,$08,$08,$08,$48,$30,$00,$1C,$08,$08,$08,$08,$48,$30,$00
+2554: 08483000	
+2558: 1C080808	
+255C: 08483000	
+              	; Tile $2B : 'K'
+2560: 44485060		db	$44,$48,$50,$60,$50,$48,$44,$00,$44,$48,$50,$60,$50,$48,$44,$00
+2564: 50484400	
+2568: 44485060	
+256C: 50484400	
+2570: 44485060		db	$44,$48,$50,$60,$50,$48,$44,$00,$44,$48,$50,$60,$50,$48,$44,$00
+2574: 50484400	
+2578: 44485060	
+257C: 50484400	
+              	; Tile $2C : 'L'
+2580: 40404040		db	$40,$40,$40,$40,$40,$40,$7C,$00,$40,$40,$40,$40,$40,$40,$7C,$00
+2584: 40407C00	
+2588: 40404040	
+258C: 40407C00	
+2590: 40404040		db	$40,$40,$40,$40,$40,$40,$7C,$00,$40,$40,$40,$40,$40,$40,$7C,$00
+2594: 40407C00	
+2598: 40404040	
+259C: 40407C00	
+              	; Tile $2D : 'M'
+25A0: 446C5444		db	$44,$6C,$54,$44,$44,$44,$44,$00,$44,$6C,$54,$44,$44,$44,$44,$00
+25A4: 44444400	
+25A8: 446C5444	
+25AC: 44444400	
+25B0: 446C5444		db	$44,$6C,$54,$44,$44,$44,$44,$00,$44,$6C,$54,$44,$44,$44,$44,$00
+25B4: 44444400	
+25B8: 446C5444	
+25BC: 44444400	
+              	; Tile $2E : 'N'
+25C0: 44446454		db	$44,$44,$64,$54,$4C,$44,$44,$00,$44,$44,$64,$54,$4C,$44,$44,$00
+25C4: 4C444400	
+25C8: 44446454	
+25CC: 4C444400	
+25D0: 44446454		db	$44,$44,$64,$54,$4C,$44,$44,$00,$44,$44,$64,$54,$4C,$44,$44,$00
+25D4: 4C444400	
+25D8: 44446454	
+25DC: 4C444400	
+              	; Tile $2F : 'O'
+25E0: 38444444		db	$38,$44,$44,$44,$44,$44,$38,$00,$38,$44,$44,$44,$44,$44,$38,$00
+25E4: 44443800	
+25E8: 38444444	
+25EC: 44443800	
+25F0: 38444444		db	$38,$44,$44,$44,$44,$44,$38,$00,$38,$44,$44,$44,$44,$44,$38,$00
+25F4: 44443800	
+25F8: 38444444	
+25FC: 44443800	
+              	; Tile $30 : 'P'
+2600: 78444478		db	$78,$44,$44,$78,$40,$40,$40,$00,$78,$44,$44,$78,$40,$40,$40,$00
+2604: 40404000	
+2608: 78444478	
+260C: 40404000	
+2610: 78444478		db	$78,$44,$44,$78,$40,$40,$40,$00,$78,$44,$44,$78,$40,$40,$40,$00
+2614: 40404000	
+2618: 78444478	
+261C: 40404000	
+              	; Tile $31 : 'Q'
+2620: 38444444		db	$38,$44,$44,$44,$54,$48,$34,$00,$38,$44,$44,$44,$54,$48,$34,$00
+2624: 54483400	
+2628: 38444444	
+262C: 54483400	
+2630: 38444444		db	$38,$44,$44,$44,$54,$48,$34,$00,$38,$44,$44,$44,$54,$48,$34,$00
+2634: 54483400	
+2638: 38444444	
+263C: 54483400	
+              	; Tile $32 : 'R'
+2640: 78444478		db	$78,$44,$44,$78,$50,$48,$44,$00,$78,$44,$44,$78,$50,$48,$44,$00
+2644: 50484400	
+2648: 78444478	
+264C: 50484400	
+2650: 78444478		db	$78,$44,$44,$78,$50,$48,$44,$00,$78,$44,$44,$78,$50,$48,$44,$00
+2654: 50484400	
+2658: 78444478	
+265C: 50484400	
+              	; Tile $33 : 'S'
+2660: 3C404038		db	$3C,$40,$40,$38,$04,$04,$78,$00,$3C,$40,$40,$38,$04,$04,$78,$00
+2664: 04047800	
+2668: 3C404038	
+266C: 04047800	
+2670: 3C404038		db	$3C,$40,$40,$38,$04,$04,$78,$00,$3C,$40,$40,$38,$04,$04,$78,$00
+2674: 04047800	
+2678: 3C404038	
+267C: 04047800	
+              	; Tile $34 : 'T'
+2680: 7C101010		db	$7C,$10,$10,$10,$10,$10,$10,$00,$7C,$10,$10,$10,$10,$10,$10,$00
+2684: 10101000	
+2688: 7C101010	
+268C: 10101000	
+2690: 7C101010		db	$7C,$10,$10,$10,$10,$10,$10,$00,$7C,$10,$10,$10,$10,$10,$10,$00
+2694: 10101000	
+2698: 7C101010	
+269C: 10101000	
+              	; Tile $35 : 'U'
+26A0: 44444444		db	$44,$44,$44,$44,$44,$44,$38,$00,$44,$44,$44,$44,$44,$44,$38,$00
+26A4: 44443800	
+26A8: 44444444	
+26AC: 44443800	
+26B0: 44444444		db	$44,$44,$44,$44,$44,$44,$38,$00,$44,$44,$44,$44,$44,$44,$38,$00
+26B4: 44443800	
+26B8: 44444444	
+26BC: 44443800	
+              	; Tile $36 : 'V'
+26C0: 44444444		db	$44,$44,$44,$44,$44,$28,$10,$00,$44,$44,$44,$44,$44,$28,$10,$00
+26C4: 44281000	
+26C8: 44444444	
+26CC: 44281000	
+26D0: 44444444		db	$44,$44,$44,$44,$44,$28,$10,$00,$44,$44,$44,$44,$44,$28,$10,$00
+26D4: 44281000	
+26D8: 44444444	
+26DC: 44281000	
+              	; Tile $37 : 'W'
+26E0: 44444454		db	$44,$44,$44,$54,$54,$6C,$44,$00,$44,$44,$44,$54,$54,$6C,$44,$00
+26E4: 546C4400	
+26E8: 44444454	
+26EC: 546C4400	
+26F0: 44444454		db	$44,$44,$44,$54,$54,$6C,$44,$00,$44,$44,$44,$54,$54,$6C,$44,$00
+26F4: 546C4400	
+26F8: 44444454	
+26FC: 546C4400	
+              	; Tile $38 : 'X'
+2700: 44442810		db	$44,$44,$28,$10,$28,$44,$44,$00,$44,$44,$28,$10,$28,$44,$44,$00
+2704: 28444400	
+2708: 44442810	
+270C: 28444400	
+2710: 44442810		db	$44,$44,$28,$10,$28,$44,$44,$00,$44,$44,$28,$10,$28,$44,$44,$00
+2714: 28444400	
+2718: 44442810	
+271C: 28444400	
+              	; Tile $39 : 'Y'
+2720: 44442810		db	$44,$44,$28,$10,$10,$10,$10,$00,$44,$44,$28,$10,$10,$10,$10,$00
+2724: 10101000	
+2728: 44442810	
+272C: 10101000	
+2730: 44442810		db	$44,$44,$28,$10,$10,$10,$10,$00,$44,$44,$28,$10,$10,$10,$10,$00
+2734: 10101000	
+2738: 44442810	
+273C: 10101000	
+              	; Tile $3A : 'Z'
+2740: 7C040810		db	$7C,$04,$08,$10,$20,$40,$7C,$00,$7C,$04,$08,$10,$20,$40,$7C,$00
+2744: 20407C00	
+2748: 7C040810	
+274C: 20407C00	
+2750: 7C040810		db	$7C,$04,$08,$10,$20,$40,$7C,$00,$7C,$04,$08,$10,$20,$40,$7C,$00
+2754: 20407C00	
+2758: 7C040810	
+275C: 20407C00	
+              	; Tile $3B : '['
+2760: 1C101010		db	$1C,$10,$10,$10,$10,$10,$1C,$00,$1C,$10,$10,$10,$10,$10,$1C,$00
+2764: 10101C00	
+2768: 1C101010	
+276C: 10101C00	
+2770: 1C101010		db	$1C,$10,$10,$10,$10,$10,$1C,$00,$1C,$10,$10,$10,$10,$10,$1C,$00
+2774: 10101C00	
+2778: 1C101010	
+277C: 10101C00	
+              	; Tile $3C : '\'
+2780: 00402010		db	$00,$40,$20,$10,$08,$04,$00,$00,$00,$40,$20,$10,$08,$04,$00,$00
+2784: 08040000	
+2788: 00402010	
+278C: 08040000	
+2790: 00402010		db	$00,$40,$20,$10,$08,$04,$00,$00,$00,$40,$20,$10,$08,$04,$00,$00
+2794: 08040000	
+2798: 00402010	
+279C: 08040000	
+              	; Tile $3D : ']'
+27A0: 70101010		db	$70,$10,$10,$10,$10,$10,$70,$00,$70,$10,$10,$10,$10,$10,$70,$00
+27A4: 10107000	
+27A8: 70101010	
+27AC: 10107000	
+27B0: 70101010		db	$70,$10,$10,$10,$10,$10,$70,$00,$70,$10,$10,$10,$10,$10,$70,$00
+27B4: 10107000	
+27B8: 70101010	
+27BC: 10107000	
+              	; Tile $3E : '^'
+27C0: 10284400		db	$10,$28,$44,$00,$00,$00,$00,$00,$10,$28,$44,$00,$00,$00,$00,$00
+27C4: 00000000	
+27C8: 10284400	
+27CC: 00000000	
+27D0: 10284400		db	$10,$28,$44,$00,$00,$00,$00,$00,$10,$28,$44,$00,$00,$00,$00,$00
+27D4: 00000000	
+27D8: 10284400	
+27DC: 00000000	
+              	; Tile $3F : '_'
+27E0: 00000000		db	$00,$00,$00,$00,$00,$00,$7C,$00,$00,$00,$00,$00,$00,$00,$7C,$00
+27E4: 00007C00	
+27E8: 00000000	
+27EC: 00007C00	
+27F0: 00000000		db	$00,$00,$00,$00,$00,$00,$7C,$00,$00,$00,$00,$00,$00,$00,$7C,$00
+27F4: 00007C00	
+27F8: 00000000	
+27FC: 00007C00	
+              	; Tile $40 : ball 0
+2800: 3C7EFFFF		db	$3C,$7E,$FF,$FF,$FF,$FF,$7E,$3C,$00,$00,$20,$FF,$FF,$FF,$00,$00
+2804: FFFF7E3C	
+2808: 000020FF	
+280C: FFFF0000	
+2810: 007EFFFF		db	$00,$7E,$FF,$FF,$00,$00,$00,$3C,$3C,$7E,$20,$00,$00,$FF,$7E,$3C
+2814: 0000003C	
+2818: 3C7E2000	
+281C: 00FF7E3C	
+              	; Tile $41 : ball 1
+2820: 3C7EFFFF		db	$3C,$7E,$FF,$FF,$FF,$FF,$7E,$3C,$00,$7E,$FF,$FF,$00,$00,$00,$00
+2824: FFFF7E3C	
+2828: 007EFFFF	
+282C: 00000000	
+2830: 3C7E2000		db	$3C,$7E,$20,$00,$00,$FF,$00,$3C,$00,$00,$20,$FF,$FF,$FF,$7E,$3C
+2834: 00FF003C	
+2838: 000020FF	
+283C: FFFF7E3C	
+              	; Tile $42 : ball 2
+2840: 3C7EFFFF		db	$3C,$7E,$FF,$FF,$FF,$FF,$7E,$3C,$3C,$7E,$20,$00,$00,$00,$00,$3C
+2844: FFFF7E3C	
+2848: 3C7E2000	
+284C: 0000003C	
+2850: 000020FF		db	$00,$00,$20,$FF,$00,$FF,$7E,$3C,$00,$7E,$FF,$FF,$FF,$FF,$00,$00
+2854: 00FF7E3C	
+2858: 007EFFFF	
+285C: FFFF0000	
+              	; Tile $43 : ball 3
+2860: 3C7EFFFF		db	$3C,$7E,$FF,$FF,$FF,$FF,$7E,$3C,$00,$00,$20,$00,$00,$FF,$7E,$3C
+2864: FFFF7E3C	
+2868: 00002000	
+286C: 00FF7E3C	
+2870: 007E20FF		db	$00,$7E,$20,$FF,$FF,$FF,$00,$00,$3C,$7E,$FF,$FF,$00,$00,$00,$3C
+2874: FFFF0000	
+2878: 3C7EFFFF	
+287C: 0000003C	
+              	
+2880:         	SpriteStart:							; 32 x : X, Y, tile, control
+2880: DB714000		db	219,113,$40,$00			; 1x
+2884: BF1D4100		db	191,29,$41,$00			; 1x
+2888: 785E4200		db	120,94,$42,$00			; 1x
+288C: 247B4300		db	36,123,$43,$00			; 1x
+2890: 3E8C4000		db	62,140,$40,$00			; 1x
+2894: 83254100		db	131,37,$41,$00			; 1x
+2898: 4CAF4200		db	76,175,$42,$00			; 1x
+289C: 51614300		db	81,97,$43,$00			; 1x
+28A0: C1814000		db	193,129,$40,$00			; 1x
+28A4: 47B24100		db	71,178,$41,$00			; 1x
+28A8: BE614200		db	190,97,$42,$00			; 1x
+28AC: 4E794300		db	78,121,$43,$00			; 1x
+28B0: 420E4000		db	66,14,$40,$00			; 1x
+28B4: C1804100		db	193,128,$41,$00			; 1x
+28B8: 387A4200		db	56,122,$42,$00			; 1x
+28BC: CAB94300		db	202,185,$43,$00			; 1x
+28C0: 7EB54000		db	126,181,$40,$00			; 1x
+28C4: 47094100		db	71,9,$41,$00			; 1x
+28C8: DB914201		db	219,145,$42,$01			; 2x
+28CC: 8F3F4301		db	143,63,$43,$01			; 2x
+28D0: A3354001		db	163,53,$40,$01			; 2x
+28D4: CA234101		db	202,35,$41,$01			; 2x
+28D8: 58314201		db	88,49,$42,$01			; 2x
+28DC: 611F4301		db	97,31,$43,$01			; 2x
+28E0: 18584001		db	24,88,$40,$01			; 2x
+28E4: E80C4101		db	232,12,$41,$01			; 2x
+28E8: C2514202		db	194,81,$42,$02			; 4x
+28EC: 6A944302		db	106,148,$43,$02			; 4x
+28F0: AC2E4002		db	172,46,$40,$02			; 4x
+28F4: 515A4102		db	81,90,$41,$02			; 4x
+28F8: 91714203		db	145,113,$42,$03			; 8x
+28FC: 6A5B4303		db	106,91,$43,$03			; 8x
+              	
+2900:         	SpeedStart:							; 32 x : X, Y speeds ; X least, most + 1 ; Y least, most + 1
+2900: FF0214ED		db	255,2,20,237,4,189
+2904: 04BD    	
+2906: 01FD14ED		db	1,253,20,237,4,189
+290A: 04BD    	
+290C: FF0114ED		db	255,1,20,237,4,189
+2910: 04BD    	
+2912: 01FF14ED		db	1,255,20,237,4,189
+2916: 04BD    	
+2918: 010214ED		db	1,2,20,237,4,189
+291C: 04BD    	
+291E: FF0114ED		db	255,1,20,237,4,189
+2922: 04BD    	
+2924: FFFD14ED		db	255,253,20,237,4,189
+2928: 04BD    	
+292A: FDFE14ED		db	253,254,20,237,4,189
+292E: 04BD    	
+2930: 010314ED		db	1,3,20,237,4,189
+2934: 04BD    	
+2936: 03FD14ED		db	3,253,20,237,4,189
+293A: 04BD    	
+293C: FEFF14ED		db	254,255,20,237,4,189
+2940: 04BD    	
+2942: FDFF14ED		db	253,255,20,237,4,189
+2946: 04BD    	
+2948: FEFE14ED		db	254,254,20,237,4,189
+294C: 04BD    	
+294E: FE0314ED		db	254,3,20,237,4,189
+2952: 04BD    	
+2954: 030214ED		db	3,2,20,237,4,189
+2958: 04BD    	
+295A: FFFF14ED		db	255,255,20,237,4,189
+295E: 04BD    	
+2960: FFFF14ED		db	255,255,20,237,4,189
+2964: 04BD    	
+2966: 030114ED		db	3,1,20,237,4,189
+296A: 04BD    	
+296C: 03FE18E9		db	3,254,24,233,8,185
+2970: 08B9    	
+2972: 01FD18E9		db	1,253,24,233,8,185
+2976: 08B9    	
+2978: FEFE18E9		db	254,254,24,233,8,185
+297C: 08B9    	
+297E: FFFF18E9		db	255,255,24,233,8,185
+2982: 08B9    	
+2984: 01FF18E9		db	1,255,24,233,8,185
+2988: 08B9    	
+298A: FD0218E9		db	253,2,24,233,8,185
+298E: 08B9    	
+2990: 020318E9		db	2,3,24,233,8,185
+2994: 08B9    	
+2996: FEFD18E9		db	254,253,24,233,8,185
+299A: 08B9    	
+299C: 010120E1		db	1,1,32,225,16,177
+29A0: 10B1    	
+29A2: 020120E1		db	2,1,32,225,16,177
+29A6: 10B1    	
+29A8: 010120E1		db	1,1,32,225,16,177
+29AC: 10B1    	
+29AE: 02FD20E1		db	2,253,32,225,16,177
+29B2: 10B1    	
+29B4: FFFD30D1		db	255,253,48,209,32,161
+29B8: 20A1    	
+29BA: FDFE30D1		db	253,254,48,209,32,161
+29BE: 20A1    	
+              	
+              	        org     ROMTEST                         ; (After the patterns : zasm only goes forward.)
+3F00: C3      	        db      ROMBYTE                         ; The byte part 1 writes to
+
+
+; +++ segments +++
+
+#CODE ROM      = $0000 =     0,  size = $4000 = 16384
+
+; +++ global symbols +++
+
+CHANNEL3       = $0030 =    48          enhtest.asm:86
+CONTROL        = $0000 =     0          enhtest.asm:67
+CTL_FAST       = $0004 =     4          enhtest.asm:78
+CTL_RAM32      = $0001 =     1          enhtest.asm:76
+CTL_ROMWRITE   = $0002 =     2          enhtest.asm:77
+CTL_SOUND      = $0040 =    64          enhtest.asm:82
+CTL_SPRITES    = $0010 =    16          enhtest.asm:80
+CTL_TILEMASK   = $0020 =    32          enhtest.asm:81
+CTL_WIDE       = $0008 =     8          enhtest.asm:79
+CountFrame     = $010E =   270  ROM     enhtest.asm:251
+CountLoop      = $0119 =   281  ROM     enhtest.asm:259
+CountWait      = $0112 =   274  ROM     enhtest.asm:254
+DISPLAY        = $00FF =   255          enhtest.asm:74
+Edges          = $014B =   331  ROM     enhtest.asm:295
+FRAMES         = $BF80 = 49024          enhtest.asm:95
+Forever        = $01F7 =   503  ROM     enhtest.asm:418
+HideSprites    = $01A1 =   417  ROM     enhtest.asm:360
+IRQENABLE      = $00FC =   252          enhtest.asm:71
+Interrupt      = $0038 =    56  ROM     enhtest.asm:118 (unused)
+JOYSTICK       = $00FD =   253          enhtest.asm:72
+MaskCharacter  = $0170 =   368  ROM     enhtest.asm:324
+MaskRow        = $016C =   364  ROM     enhtest.asm:321
+MaskRowDone    = $0186 =   390  ROM     enhtest.asm:342
+Message        = $0205 =   517  ROM     enhtest.asm:435
+PART2CONTROL   = $0039 =    57          enhtest.asm:83
+Part2          = $011E =   286  ROM     enhtest.asm:271
+Patterns       = $2000 =  8192  ROM     patterns.inc:3 (unused)
+RESULTS        = $BF00 = 48896          enhtest.asm:94
+ROM            = $0000 =     0  ROM     enhtest.asm:106 (unused)
+ROMBYTE        = $00C3 =   195          enhtest.asm:98
+ROMTEST        = $3F00 = 16128          enhtest.asm:97
+ROM_end        = $4000 = 16384  ROM     enhtest.asm:106 (unused)
+ROM_size       = $4000 = 16384  ROM     enhtest.asm:106 (unused)
+SOUND          = $00FB =   251          enhtest.asm:70
+SPRITEPORT     = $0002 =     2          enhtest.asm:69
+SPRITES        = $C400 = 50176          enhtest.asm:93
+SQUARE3        = $00FA =   250          enhtest.asm:85
+SpeedStart     = $2900 = 10496  ROM     patterns.inc:243 (unused)
+SpriteStart    = $2880 = 10368  ROM     patterns.inc:209 (unused)
+SpriteTable    = $020F =   527  ROM     enhtest.asm:443
+SpriteTableEnd = $0237 =   567  ROM     enhtest.asm:454
+Start          = $0045 =    69  ROM     enhtest.asm:135
+TILEMAP        = $B800 = 47104          enhtest.asm:90
+TILEMAPEND     = $BB00 = 47872          enhtest.asm:91
+TILEMAPPORT    = $00FE =   254          enhtest.asm:73
+TILEMASK       = $C000 = 49152          enhtest.asm:92
+TILEMASKPORT   = $0001 =     1          enhtest.asm:68
+TILE_BALL      = $0040 =    64          enhtest.asm:103
+TILE_F         = $0026 =    38          enhtest.asm:102
+TILE_GT        = $001E =    30          enhtest.asm:101
+TILE_LT        = $001C =    28          enhtest.asm:100
+Wait60         = $01F9 =   505  ROM     enhtest.asm:424
+Wait60Frame    = $01FB =   507  ROM     enhtest.asm:426
+Wait60Wait     = $01FF =   511  ROM     enhtest.asm:429
+
+
+total time: 0.0094 sec.
+no errors

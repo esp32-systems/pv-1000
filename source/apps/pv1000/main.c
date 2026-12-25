@@ -10,6 +10,7 @@
 // *******************************************************************************************
 
 #include "pv1000.h"
+#include "asic_module.h"                                                          // (-wav : the sound source)
 #include <string.h>
 #include <strings.h>
 #include <stdlib.h>
@@ -18,6 +19,12 @@ static const char *cartOption = NULL;
 static const char *screenshot = NULL;
 static int speedOption = -1,framesOption = 0,startOption = -1;
 static bool portLogOption = false;
+#ifdef RUNTIME
+static const char *wavOption = NULL;                                                // -wav <file> : record the sound
+static FILE *wavFile = NULL;
+static uint32_t wavSamples = 0;                                                     // Written so far
+static uint64_t wavDue = 0;                                                         // Samples x 1,000,000 owed
+#endif
 #ifdef ACCESS_TEST
 static const char *accessFile = NULL;                                               // -access <file> : the record
 static uint32_t randomOption = 0;                                                   // -random <seed> : random presses
@@ -37,6 +44,9 @@ static void _Options(void) {
         if (strcmp(option,"-screenshot") == 0) screenshot = value;
         if (strcmp(option,"-frames") == 0) framesOption = atoi(value);
         if (strcmp(option,"-start") == 0) startOption = atoi(value);
+        #ifdef RUNTIME
+        if (strcmp(option,"-wav") == 0) wavOption = value;
+        #endif
         #ifdef ACCESS_TEST
         if (strcmp(option,"-access") == 0) accessFile = value;
         if (strcmp(option,"-random") == 0) randomOption = strtoul(value,NULL,0);
@@ -63,6 +73,54 @@ static void _Screenshot(const char *name) {
     fclose(f);
     LOG("Saved %s",name);
 }
+
+#ifdef RUNTIME
+//
+//      -wav <file> : the sound recorded, as a WAV (16 bit mono, at the sound output's rate).
+//      Meant for -headless, where nothing else takes the samples : each frame, the samples
+//      the frame's time is worth are taken from the sound source (as the sound output would),
+//      and written. The header is written again at the end, with the size.
+//
+static void _WavHeader(void) {
+    uint32_t rate = SNDGetSampleFrequency(),bytes = wavSamples * 2;
+    uint8_t h[44] = { 'R','I','F','F',0,0,0,0,'W','A','V','E','f','m','t',' ',16,0,0,0,
+                      1,0,1,0 };                                                    // PCM, mono
+    #define WPUT32(o,v) { h[o] = (v) & 0xFF;h[o+1] = ((v) >> 8) & 0xFF;h[o+2] = ((v) >> 16) & 0xFF;h[o+3] = (v) >> 24; }
+    WPUT32(4,36 + bytes);WPUT32(24,rate);WPUT32(28,rate * 2);
+    h[32] = 2;h[34] = 16;                                                           // 2 bytes a sample, 16 bits
+    memcpy(h + 36,"data",4);WPUT32(40,bytes);
+    fseek(wavFile,0,SEEK_SET);
+    fwrite(h,1,sizeof(h),wavFile);
+    fseek(wavFile,0,SEEK_END);
+}
+
+static void _WavOpen(void) {
+    wavFile = fopen(wavOption,"wb");
+    if (wavFile == NULL) { LOG("Can't write %s",wavOption);return; }
+    _WavHeader();                                                                   // (Room for it : filled in later.)
+}
+
+static void _WavFrame(void) {
+    if (wavFile == NULL) return;
+    wavDue += (uint64_t)SNDGetSampleFrequency() * PVFrameMicroseconds();            // This frame's samples
+    int16_t stereo[2 * 256];
+    while (wavDue >= 1000000) {
+        int n = (int)(wavDue / 1000000);
+        if (n > 256) n = 256;
+        ASICSoundRender(stereo,n);
+        for (int i = 0;i < n;i++) fwrite(&stereo[2 * i],2,1,wavFile);               // The left : mono
+        wavSamples += n;wavDue -= (uint64_t)n * 1000000;
+    }
+}
+
+static void _WavClose(void) {
+    if (wavFile == NULL) return;
+    _WavHeader();
+    fclose(wavFile);
+    LOG("Saved %s",wavOption);
+    wavFile = NULL;
+}
+#endif
 
 #ifdef ACCESS_TEST
 /**
@@ -96,6 +154,9 @@ int MAINPROGRAM(void) {
     if (speedOption >= 0) PVSetSpeed(speedOption);
     PVSetPortLog(portLogOption);
     if (cartOption != NULL) PVInsertCartridge(cartOption);
+    #ifdef RUNTIME
+    if (wavOption != NULL) _WavOpen();
+    #endif
     #ifdef ACCESS_TEST
     if (randomOption != 0) PVJoystickRandom(randomOption);
     #endif
@@ -118,6 +179,9 @@ int MAINPROGRAM(void) {
             PVRunFrame();
             _profileTime = COMGetCycleCount();                                      // (PVRunFrame() counts its own.)
             CTLFrameDone();
+            #ifdef RUNTIME
+            _WavFrame();                                                            // (-wav : the frame's sound)
+            #endif
             next += PVFrameMicroseconds();
             emulated += PVFrameMicroseconds();
             busy += COMClockMicroseconds() - now;
@@ -131,6 +195,9 @@ int MAINPROGRAM(void) {
             #endif
             if (framesOption > 0 && (int)totalFrames >= framesOption) {
                 if (screenshot != NULL) _Screenshot(screenshot);
+                #ifdef RUNTIME
+                _WavClose();
+                #endif
                 #ifdef ACCESS_TEST
                 if (accessFile != NULL) _AccessRecord(accessFile);
                 #endif

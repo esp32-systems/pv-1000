@@ -5,6 +5,7 @@
   -start <n>       press Start for 10 frames from frame n (testing)
   -frames <n>      stop after n frames (59.3 a second)
   -screenshot <file>   with -frames : save the display as a .bmp before stopping
+  -wav <file>      with -headless and -frames : record the sound as a .wav
 
 Joystick 1 : the cursor keys, Z and X (the buttons), RETURN (Start) and SPACE (Select),
 or gamepad 1. Joystick 2 : gamepad 2. F12 the menu, F10 the debugger.

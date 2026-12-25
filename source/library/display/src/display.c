@@ -112,6 +112,43 @@ void DSPRowOutput(uint8_t *row,int x,int width,int y,int rows) {
 }
 
 /**
+ * @brief      Copy parts of a row built (from DSPRowBuffer()) to the frame buffer : only
+ *             the spans given, so only what has changed need be sent. Each span is copied
+ *             to each of the lines by the CPU, through the cache, which is then written
+ *             back for those bytes, so the display's DMA sees them. The rest of the frame
+ *             buffer's lines is left as it is. The row is given back at once.
+ *
+ *             (Not by DMA : each DMA copy costs about 80us to start, whatever its size,
+ *             which is far more than the CPU takes to copy a span of a few hundred bytes.)
+ *
+ * @param      row     The row
+ * @param[in]  spans   Pairs : the first byte (of DSP_STRIDE), and how many bytes
+ * @param[in]  count   How many spans (0 : nothing to copy)
+ * @param[in]  y       The first line they go to
+ * @param[in]  rows    How many lines (each the same)
+ */
+void DSPRowOutputSpans(uint8_t *row,const uint16_t *spans,int count,int y,int rows) {
+    while (__atomic_load_n(&rowsWaiting,__ATOMIC_SEQ_CST) > 1) {}                   // DMA rows (DSPRowOutput()) first
+    if (count == 0) {                                                               // Nothing to copy
+        __atomic_sub_fetch(&rowsWaiting,1,__ATOMIC_SEQ_CST);
+        xQueueSend(freeRows,&row,portMAX_DELAY);
+        return;
+    }
+    int first = spans[0];                                                           // The bytes the spans cover,
+    int last = spans[2 * (count - 1)] + spans[2 * (count - 1) + 1];                 // first to last (in order)
+    for (int r = 0;r < rows;r++) {                                                  // Each line ...
+        uint8_t *line = frameBuffer + (y + r) * DSP_STRIDE;
+        for (int s = 0;s < count;s++) {                                             // ... each span copied ...
+            memcpy(line + spans[2 * s],row + spans[2 * s],spans[2 * s + 1]);
+        }
+        esp_cache_msync(line + first,last - first,                                  // ... and the line written back
+                        ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);   // from the cache, once.
+    }
+    __atomic_sub_fetch(&rowsWaiting,1,__ATOMIC_SEQ_CST);                            // The row back
+    xQueueSend(freeRows,&row,portMAX_DELAY);
+}
+
+/**
  * @brief      Create an LT8912B register interface on the board's I2C bus.
  *
  * @param[in]  address  I2C address (the bridge has three : main, CEC/DSI, AVI)

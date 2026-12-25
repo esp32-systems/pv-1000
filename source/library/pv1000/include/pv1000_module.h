@@ -33,6 +33,7 @@ void PVWriteMemory(uint16_t address,uint8_t data);                              
 uint32_t PVGetFrameCount(void);                                                     // Frames run since it started
 int PVGetLine(void);                                                                // The line being run (0 : the first of tiles)
 void PVJoystickHold(int player,uint8_t buttons,int frames);                         // Hold buttons (control.py) ; 0 frames : until changed
+int PVFastCycles(void);                                                             // The faster CPU's T-states a line
 //
 //      Where the main loop's time goes, in COMGetCycleCount() units (totals, for PROFILE).
 //

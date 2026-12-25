@@ -22,6 +22,9 @@
 //
 //      The other ports read $FF.
 //
+//      The enhancements (documents/enhancements.md) are ports $00-$02, write only : the
+//      control register, and the Tile Mask's and the sprites' tables.
+//
 
 #include "asic_local.h"
 
@@ -31,7 +34,10 @@
 #define LAST_IRQ_LINE   (255)
 
 ASICREADFUNCTION asicBus;
+const uint8_t *const *asicPagesNormal;                                              // Memory as 1K pages (or NULL)
+const uint8_t *const *asicPagesRAM32;
 uint8_t asicRegister[8];
+uint8_t asicEnhanced[3];
 static ASICJOYSTICKFUNCTION joystickRead;
 static uint8_t irqEnabled,irqActive;
 
@@ -43,10 +49,22 @@ static uint8_t irqEnabled,irqActive;
  * @param[in]  sampleRate  The sound output's rate
  */
 void ASICInitialise(ASICREADFUNCTION bus,ASICJOYSTICKFUNCTION joystick,int sampleRate) {
+    asicPagesNormal = asicPagesRAM32 = NULL;                                        // (Until given : the bus.)
     asicBus = bus;
     joystickRead = joystick;
     ASICSoundSetRate(sampleRate);
     ASICReset();
+}
+
+/**
+ * @brief      Give the renderer memory as pages : faster than the bus function.
+ *
+ * @param[in]  normal  64 pointers, each to 1K : memory as normal
+ * @param[in]  ram32   The same, with 32K of RAM ($8000-$FFFF)
+ */
+void ASICSetMemoryPages(const uint8_t *const *normal,const uint8_t *const *ram32) {
+    asicPagesNormal = normal;
+    asicPagesRAM32 = ram32;
 }
 
 /**
@@ -55,6 +73,7 @@ void ASICInitialise(ASICREADFUNCTION bus,ASICJOYSTICKFUNCTION joystick,int sampl
  */
 void ASICReset(void) {
     memset(asicRegister,0,sizeof(asicRegister));
+    memset(asicEnhanced,0,sizeof(asicEnhanced));
     asicRegister[REG_TILEMAP] = 0xB8;
     irqEnabled = irqActive = 0;
     ASICSoundReset();
@@ -103,6 +122,31 @@ uint8_t ASICGetRegister(int n) {
 }
 
 /**
+ * @brief      The enhancements' ports (documents/enhancements.md). Every write to the
+ *             control register ($00) draws every line again, and goes to the sound too
+ *             (bit 6). The sound's ports ($10-$14, $20-$24, $30-$34) go to the sound.
+ *
+ * @param[in]  port  $00-$02, $10-$14, $20-$24, $30-$34
+ * @param[in]  data  The value
+ */
+void ASICWriteEnhanced(uint8_t port,uint8_t data) {
+    if (port >= 0x10) {                                                             // The sound's blocks ($10-$14,
+        ASICSoundWrite(port,data);                                                  // $20-$24, $30-$34)
+        return;
+    }
+    if (port > 2) return;
+    asicEnhanced[port] = data;
+    if (port == 0) {                                                                // The control register : the
+        ASICRedrawAll();                                                            // picture is drawn again, and
+        ASICSoundWrite(port,data);                                                  // the sound needs bit 6.
+    }
+}
+
+uint8_t ASICGetEnhanced(int n) {
+    return (n >= 0 && n < 3) ? asicEnhanced[n] : 0;
+}
+
+/**
  * @brief      The time the Z80 has in a line : all of it, except on the lines of tiles
  *             when the display is on, where the ASIC has the bus for 248 pixel clocks.
  *
@@ -111,6 +155,7 @@ uint8_t ASICGetRegister(int n) {
  * @return     Pixel clocks (a T-state is 1.25 of them).
  */
 int ASICCPUPixels(int line) {
+    if (asicEnhanced[0] & ASIC_CTL_FAST) return ASIC_LINE_PIXELS;                      // (Faster : never stopped.)
     if (line < ASIC_ACTIVE_LINES && !(asicRegister[REG_DISPLAY] & DISPLAY_OFF)) return ASIC_LINE_PIXELS - ASIC_BUSREQ_PIXELS;
     return ASIC_LINE_PIXELS;
 }
