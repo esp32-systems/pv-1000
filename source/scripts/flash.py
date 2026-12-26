@@ -17,7 +17,7 @@
 #
 import glob,os,shutil,subprocess,sys,tempfile
 
-REPOSITORY = "esp32-systems/pv-1000"
+REPOSITORY = "esp32-systems/casio-pv1000"
 NAME = "pv1000-board"
 
 def Esptool():
